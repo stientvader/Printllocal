@@ -22,7 +22,7 @@ function loginPage(req, res, { error = '', email = '' } = {}) {
         <label>Wachtwoord<input type="password" name="wachtwoord" required autocomplete="current-password"></label>
         <button class="btn btn-primary btn-large">Inloggen</button>
       </form>
-      <p class="center">Nog geen account? <a class="link" href="/registreren?next=${encodeURIComponent(next)}">Maak er een aan</a></p>
+      <p class="center">Nog geen account? <a class="link" href="/registreren?next=${encodeURIComponent(next)}">Account aanmaken</a></p>
       ${config.demo
         ? html`<div class="card demo-logins">
             <strong>Demo-accounts</strong>
@@ -65,17 +65,15 @@ function registerPage(req, res, { error = '', values = {} } = {}) {
   const body = html`
     <div class="auth">
       <h1>Account aanmaken</h1>
-      <p class="muted">Eén account om te bestellen én om zelf te printen voor anderen.</p>
       ${errorBox(error)}
       <form method="post" action="/registreren" class="form card">
         <input type="hidden" name="next" value="${next}">
         <label>Naam<input name="naam" value="${values.name ?? ''}" required maxlength="60" autocomplete="name"></label>
         <label>E-mailadres<input type="email" name="email" value="${values.email ?? ''}" required maxlength="120" autocomplete="email" inputmode="email"></label>
-        <label>Wachtwoord<input type="password" name="wachtwoord" required minlength="8" maxlength="200" autocomplete="new-password">
-          <span class="hint">Minimaal 8 tekens.</span></label>
+        <label>Wachtwoord<input type="password" name="wachtwoord" required minlength="8" maxlength="200" autocomplete="new-password" placeholder="Minimaal 8 tekens"></label>
         <button class="btn btn-primary btn-large">Account aanmaken</button>
       </form>
-      <p class="center">Al een account? <a class="link" href="/inloggen?next=${encodeURIComponent(next)}">Log in</a></p>
+      <p class="center">Al een account? <a class="link" href="/inloggen?next=${encodeURIComponent(next)}">Inloggen</a></p>
     </div>`;
   res.send(layout(req, { title: 'Account aanmaken', body, active: 'account' }));
 }

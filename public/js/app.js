@@ -15,6 +15,9 @@ window.addEventListener('pageshow', (e) => {
   if (e.persisted) for (const button of document.querySelectorAll('button:disabled')) button.disabled = false;
 });
 
+// Aanbiederslijst: plaats kiezen ververst de lijst meteen.
+document.querySelector('form[action="/aanbieders"] select')?.addEventListener('change', (e) => e.target.form.submit());
+
 // Afrekenen: adresveld en totaalprijs volgen de gekozen levering.
 const checkout = document.getElementById('checkout');
 if (checkout) {
@@ -28,7 +31,8 @@ if (checkout) {
     const shipping = chosen?.value === 'shipping';
     address.hidden = !shipping;
     address.querySelector('textarea').required = shipping;
-    document.getElementById('price-shipping').textContent = eur.format(fee / 100);
+    document.getElementById('price-delivery').textContent = shipping ? 'Verzenden' : 'Ophalen';
+    document.getElementById('price-shipping').textContent = fee ? eur.format(fee / 100) : 'gratis';
     document.getElementById('price-total').textContent = eur.format((printCents + fee) / 100);
   };
   checkout.addEventListener('change', update);

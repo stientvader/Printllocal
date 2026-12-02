@@ -42,8 +42,9 @@ controles dat buitenstaanders niet bij andermans bestellingen, bestanden of gesp
   uurtarief, starttarief, levertijd, ophalen/verzenden en een aan/uit-schakelaar voor beschikbaarheid.
 - **Klanten**: upload met 3D-voorbeeld. De klant hoeft niets van 3D-printen te weten: hij kiest waar het
   voor is ("voor buiten", "moet tegen een stootje kunnen") en krijgt een materiaaladvies in gewone taal.
-  Wie het wel weet, kiest zelf materiaal, kwaliteit, vulling en schaal. Aanbieders sorteren op prijs,
-  afstand of beoordeling.
+  Wie het wel weet, kiest zelf materiaal, kwaliteit, stevigheid en schaal. De klant kiest ophalen of
+  verzenden en ziet per aanbieder de prijs inclusief die keuze, standaard gesorteerd op afstand.
+  Wie nog geen 3D-bestand heeft, krijgt op de uploadpagina een paar aanwijzingen.
 - **Materiaalvoorstel**: de aanbieder ziet waar de print voor is en kan vóór het accepteren een ander
   materiaal voorstellen, met uitleg en de nieuwe prijs. Er verandert pas iets als de klant akkoord is;
   een verschil wordt bijbetaald of teruggestort.

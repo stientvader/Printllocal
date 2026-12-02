@@ -42,7 +42,8 @@ export function layout(req, { title, body, active = '', scripts = [], immersive 
     ? [
         ['home', '/', 'Home', 'home'],
         ['print', '/nieuw', 'Printen', 'cube'],
-        ['orders', '/bestellingen', 'Bestellingen', 'list'],
+        // Voor een aanbieder is het dashboard met opdrachten het hoofdscherm.
+        user.provider_id ? ['orders', '/aanbieder', 'Opdrachten', 'list'] : ['orders', '/bestellingen', 'Bestellingen', 'list'],
         ['chat', '/berichten', 'Berichten', 'chat', badge],
         ['account', '/account', 'Account', 'user'],
       ]
@@ -74,19 +75,19 @@ ${config.demo ? html`<div class="demo-strip">Demo · betalingen zijn gesimuleerd
     <a href="/nieuw"${current('print')}>Printen</a>
     <a href="/aanbieders"${current('providers')}>Aanbieders</a>
     ${user
-      ? html`<a href="/bestellingen"${current('orders')}>Bestellingen</a>
+      ? html`<a href="${user.provider_id ? '/aanbieder' : '/bestellingen'}"${current('orders')}>${user.provider_id ? 'Opdrachten' : 'Bestellingen'}</a>
              <a href="/berichten"${current('chat')}>Berichten ${badge}</a>
              <a href="/account"${current('account')}>Account</a>`
       : html`<a href="/inloggen"${current('account')}>Inloggen</a>`}
   </nav>
   ${user
     ? html`<a class="topbar-user" href="/account" aria-label="Account">${avatar(user.name, 'sm')}</a>`
-    : html`<a class="btn btn-small" href="/registreren">Aanmelden</a>`}
+    : ''}
 </header>
 <main class="container">
   ${flash ? html`<div class="notice notice-${flash.tone}" role="status">${flash.message}</div>` : ''}
   ${body}
-  ${immersive ? '' : html`<footer class="footer"><span class="logo">${LOGO}</span><span>Laag voor laag, bij jou om de hoek.</span></footer>`}
+  ${active === 'home' ? html`<footer class="footer"><span class="logo">${LOGO}</span><span>Laag voor laag, bij jou om de hoek.</span></footer>` : ''}
 </main>
 <nav class="tabbar" aria-label="Navigatie">
   ${tabs.map(([key, href, label, ic, extra]) => html`<a href="${href}"${current(key)}><span class="tab-icon">${icon(ic)}${extra}</span>${label}</a>`)}
@@ -115,7 +116,7 @@ export function rating(value, count) {
 
 export const stars = (n) => html`<span class="stars" aria-label="${n} van de 5 sterren">${'★'.repeat(n)}<span class="stars-off">${'★'.repeat(5 - n)}</span></span>`;
 
-export const statusBadge = (order) => html`<span class="badge badge-${statusTone(order.status)}">${statusLabel(order)}</span>`;
+export const statusBadge = (order, role = 'customer') => html`<span class="badge badge-${statusTone(order, role)}">${statusLabel(order, role)}</span>`;
 
 export const errorBox = (message) => (message ? html`<div class="notice notice-error" role="alert">${message}</div>` : '');
 
@@ -145,8 +146,8 @@ export function providerCard(p) {
     ${avatar(p.display_name)}
     <div class="provider-card-body">
       <div class="row-between"><strong>${p.display_name}</strong>${rating(p.rating, p.review_count)}</div>
-      <div class="meta">${icon('pin')} ${p.city} · ${p.available ? `± ${p.lead_time_days} werkdagen` : 'Tijdelijk niet beschikbaar'}</div>
-      <div class="chips">${p.materials.map((m) => html`<span class="chip">${m}</span>`)}</div>
+      <div class="meta">${icon('pin')} ${p.city}${p.distanceKm != null ? ` · ${p.distanceKm}\u00a0km` : ''} · ${p.available ? `klaar in ± ${p.lead_time_days} werkdagen` : 'tijdelijk niet beschikbaar'}</div>
+      ${p.completed_count ? html`<div class="meta">${p.completed_count} ${p.completed_count === 1 ? 'opdracht' : 'opdrachten'} afgerond</div>` : ''}
     </div>
   </a>`;
 }

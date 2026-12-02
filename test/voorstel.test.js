@@ -103,7 +103,7 @@ test('voorbereiding: aanbieder met drie materialen en een betaalde bestelling in
   ctx.paid = order.total_cents;
 
   const page = await (await provider.get(`/bestellingen/${ctx.id}`)).text();
-  assert.ok(page.includes('Decoratie of voor binnen'), 'aanbieder ziet waar het voor is');
+  assert.ok(page.includes('Voor binnen'), 'aanbieder ziet waar het voor is');
   assert.ok(page.includes('value="ASA|zwart"') && page.includes('value="ABS|"'));
   assert.ok(!page.includes('value="RESIN|'), 'zonder passende printer geen voorstel in resin');
 });

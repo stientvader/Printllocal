@@ -63,12 +63,15 @@ const OFFER_SQL = `
  * Dezelfde functie levert de lijst voor de klant én de controle bij het bestellen
  * (met providerId), zodat getoonde en afgerekende prijs nooit uiteen kunnen lopen.
  */
-export function getOffers(metrics, options, { city = '', sort = 'prijs', providerId = null, includePaused = false } = {}) {
+export function getOffers(metrics, options, { city = '', sort = 'prijs', providerId = null, includePaused = false, delivery = '' } = {}) {
   const est = estimate(metrics, options);
   const tech = MATERIALS[options.material].tech;
   const totalMinutes = est.minutes * options.quantity;
 
   let rows = all(OFFER_SQL, options.material).filter((p) => p.available || includePaused);
+  // Met een gekozen levering tellen alleen aanbieders mee die dat doen.
+  if (delivery === 'pickup') rows = rows.filter((p) => p.offers_pickup);
+  if (delivery === 'shipping') rows = rows.filter((p) => p.offers_shipping);
   if (providerId !== null) rows = rows.filter((p) => p.id === providerId);
 
   const offers = [];
@@ -105,11 +108,14 @@ export function getOffers(metrics, options, { city = '', sort = 'prijs', provide
     });
   }
 
+  // Wat de klant echt betaalt: bij verzenden komen de verzendkosten erbij.
+  for (const o of offers) o.totalCents = o.printCents + (delivery === 'shipping' ? o.shippingFeeCents : 0);
+
   const far = (o) => o.distanceKm ?? Infinity;
   const by = {
-    prijs: (a, b) => a.printCents - b.printCents || far(a) - far(b),
-    afstand: (a, b) => far(a) - far(b) || a.printCents - b.printCents,
-    beoordeling: (a, b) => (b.rating ?? 0) - (a.rating ?? 0) || b.reviewCount - a.reviewCount || a.printCents - b.printCents,
+    prijs: (a, b) => a.totalCents - b.totalCents || far(a) - far(b),
+    afstand: (a, b) => far(a) - far(b) || a.totalCents - b.totalCents,
+    beoordeling: (a, b) => (b.rating ?? 0) - (a.rating ?? 0) || b.reviewCount - a.reviewCount || a.totalCents - b.totalCents,
   };
   offers.sort(by[sort] || by.prijs);
 

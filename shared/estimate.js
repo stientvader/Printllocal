@@ -16,13 +16,13 @@ export const MATERIALS = {
 };
 
 // Voor wie niets van 3D-printen weet: de klant kiest waar het voor is, wij
-// vertalen dat naar materiaal en instellingen. `why` is het advies in gewone taal.
+// vertalen dat naar materiaal en instellingen. `why` is de reden in gewone taal.
 export const PURPOSES = {
-  binnen: { label: 'Decoratie of voor binnen', hint: 'Bakje, figuurtje, houder', material: 'PLA', quality: 'standard', infill: 15, why: 'het strak print, in veel kleuren bestaat en het voordeligst is' },
-  stevig: { label: 'Moet tegen een stootje kunnen', hint: 'Onderdeel, haak, tandwiel', material: 'PETG', quality: 'standard', infill: 50, why: 'het sterk en taai is en tegen warmte kan' },
-  buiten: { label: 'Voor buiten', hint: 'Zon, regen en vorst', material: 'ASA', quality: 'standard', infill: 25, why: 'het niet verkleurt of verweert in zon en regen' },
-  flexibel: { label: 'Moet kunnen buigen', hint: 'Hoesje, dop, rubbertje', material: 'TPU', quality: 'standard', infill: 25, why: 'het rubberachtig is en terugveert' },
-  detail: { label: 'Klein met fijne details', hint: 'Miniatuur, sieraad', material: 'RESIN', quality: 'standard', infill: 25, why: 'het veel scherpere details geeft dan filament' },
+  binnen: { label: 'Voor binnen', hint: 'Decoratie, bakje, houder', material: 'PLA', quality: 'standard', infill: 15, why: 'strak, veel kleuren en het voordeligst' },
+  stevig: { label: 'Moet stevig zijn', hint: 'Onderdeel, haak, tandwiel', material: 'PETG', quality: 'standard', infill: 50, why: 'sterk, taai en bestand tegen warmte' },
+  buiten: { label: 'Voor buiten', hint: 'Zon, regen, vorst', material: 'ASA', quality: 'standard', infill: 25, why: 'verkleurt en verweert niet in zon en regen' },
+  flexibel: { label: 'Moet buigen', hint: 'Hoesje, dop, rubbertje', material: 'TPU', quality: 'standard', infill: 25, why: 'rubberachtig en veert terug' },
+  detail: { label: 'Fijne details', hint: 'Miniatuur, sieraad', material: 'RESIN', quality: 'standard', infill: 25, why: 'veel scherpere details dan gewoon printen' },
 };
 
 /** Het doel waarvan de instellingen precies overeenkomen, of '' bij eigen instellingen. */

@@ -43,16 +43,23 @@ router.get('/nieuw', (req, res) => {
   };
 
   const body = html`
-    ${pageHead('Nieuwe printopdracht', { sub: 'Upload je model en zie direct wat het kost.' })}
+    ${pageHead('Laat iets printen')}
 
     <section id="pick"${model ? html` hidden` : ''}>
       <label class="dropzone" id="drop">
         <input type="file" id="file" accept=".stl,.obj,model/stl,model/obj" class="visually-hidden">
         ${icon('upload')}
-        <strong>Kies een STL- of OBJ-bestand</strong>
-        <span class="muted">of sleep het hierheen · max. ${config.maxUploadBytes / 1024 / 1024} MB</span>
+        <strong>Kies je 3D-bestand</strong>
+        <span class="muted">STL of OBJ · max. ${config.maxUploadBytes / 1024 / 1024} MB</span>
       </label>
-      <button type="button" class="link center-block" id="sample">Geen bestand bij de hand? Probeer het voorbeeldmodel</button>
+      <details class="advanced nofile">
+        <summary>Nog geen 3D-bestand?</summary>
+        <ul class="facts">
+          <li>Zoek je onderdeel gratis op <a class="link" href="https://www.printables.com" rel="noopener">Printables</a> of <a class="link" href="https://www.thingiverse.com" rel="noopener">Thingiverse</a>.</li>
+          <li>Niets gevonden? <a class="link" href="/aanbieders">Vraag een aanbieder</a> of die het voor je kan tekenen.</li>
+          <li><button type="button" class="link" id="sample">Probeer het met een voorbeeldmodel</button></li>
+        </ul>
+      </details>
     </section>
 
     <div class="notice notice-error" id="error" role="alert" hidden></div>
@@ -65,22 +72,18 @@ router.get('/nieuw', (req, res) => {
           <button type="button" class="link" id="change">Ander bestand</button>
         </div>
         <div class="upload-state" id="upload-state" hidden><div class="bar"><span id="upload-bar"></span></div><small id="upload-text"></small></div>
-        <dl class="stats">
-          <div><dt>Afmetingen</dt><dd id="s-size">–</dd></div>
-          <div><dt>Gewicht</dt><dd id="s-weight">–</dd></div>
-          <div><dt>Printtijd</dt><dd id="s-time">–</dd></div>
-        </dl>
+        <p class="model-meta"><strong id="s-size">–</strong> <span class="muted">· klopt de maat?</span></p>
       </section>
 
       <form id="opts" class="options">
         <fieldset>
           <legend>Waar is het voor?</legend>
-          <div class="pills pills-1">${Object.entries(PURPOSES).map(([key, p]) => pill('doel', key, p.label, p.hint, key === purpose))}</div>
+          <div class="pills pills-odd">${Object.entries(PURPOSES).map(([key, p]) => pill('doel', key, p.label, p.hint, key === purpose))}</div>
         </fieldset>
         <p class="advice" id="advice" aria-live="polite"></p>
 
         <details class="advanced" id="advanced"${purpose ? '' : html` open`}>
-          <summary>Zelf materiaal en instellingen kiezen</summary>
+          <summary>Zelf instellen</summary>
           <div class="options">
             <fieldset>
               <legend>Materiaal</legend>
@@ -91,12 +94,12 @@ router.get('/nieuw', (req, res) => {
               <div class="pills pills-3">${Object.entries(QUALITIES).map(([key, q]) => pill('kwaliteit', key, q.label, `${layer(q.layer)} lagen`, key === options.quality))}</div>
             </fieldset>
             <fieldset id="fdm-infill">
-              <legend>Vulling</legend>
+              <legend>Stevigheid</legend>
               <div class="pills pills-4">${INFILLS.map((i) => pill('vulling', i.value, i.label, `${i.value}%`, i.value === options.infill))}</div>
             </fieldset>
             <p class="hint" id="resin-note" hidden>Resin wordt massief geprint in lagen van 0,05 mm; kwaliteit en vulling zijn dan niet van toepassing.</p>
             <label>Schaal (%)<input type="number" name="schaal" value="${options.scalePct}" min="${LIMITS.scaleMin}" max="${LIMITS.scaleMax}" step="1" inputmode="numeric" required>
-              <span class="hint">100% is de maat uit het bestand. Controleer de afmetingen hierboven.</span></label>
+</label>
           </div>
         </details>
 
@@ -104,6 +107,13 @@ router.get('/nieuw', (req, res) => {
           <label>Aantal<input type="number" name="aantal" value="${options.quantity}" min="1" max="${LIMITS.quantityMax}" step="1" inputmode="numeric" required></label>
           <label>Jouw plaats${citySelect('plaats', city, { required: false, placeholder: 'Kies' })}</label>
         </div>
+        <fieldset>
+          <legend>Hoe wil je het krijgen?</legend>
+          <div class="pills">
+            <label class="pill pill-plain"><input type="radio" name="levering" value="pickup"${checked(req.query.levering !== 'shipping')}><span><strong>Ophalen</strong></span></label>
+            <label class="pill pill-plain"><input type="radio" name="levering" value="shipping"${checked(req.query.levering === 'shipping')}><span><strong>Verzenden</strong></span></label>
+          </div>
+        </fieldset>
       </form>
 
       <section>
@@ -111,8 +121,8 @@ router.get('/nieuw', (req, res) => {
           <h2 id="offers-title">Aanbieders</h2>
           <label class="sort"><span class="visually-hidden">Sorteren</span>
             <select id="sort">
-              <option value="prijs">Goedkoopste eerst</option>
               <option value="afstand">Dichtbij eerst</option>
+              <option value="prijs">Goedkoopste eerst</option>
               <option value="beoordeling">Best beoordeeld</option>
             </select></label>
         </div>
@@ -120,7 +130,7 @@ router.get('/nieuw', (req, res) => {
       </section>
     </div>
     <script type="application/json" id="cfg">${json(cfg)}</script>`;
-  res.send(layout(req, { title: 'Nieuwe printopdracht', body, active: 'print', scripts: ['/js/nieuw.js'] }));
+  res.send(layout(req, { title: 'Laat iets printen', body, active: 'print', scripts: ['/js/nieuw.js'] }));
 });
 
 router.get(`/voorbeeld/${SAMPLE_FILENAME}`, (req, res) => {
@@ -175,7 +185,8 @@ router.post('/api/offertes', jsonBody({ limit: '10kb' }), (req, res) => {
     if (src.model && !model) throw new ValidationError('Dit model is niet (meer) beschikbaar. Upload het opnieuw.');
     const metrics = model ? modelMetrics(model) : parseClientMetrics(src.metrics);
     const city = isCity(String(src.plaats)) ? String(src.plaats) : '';
-    const quote = getOffers(metrics, options, { city, sort: String(src.sorteer || 'prijs') });
+    const delivery = ['pickup', 'shipping'].includes(src.levering) ? src.levering : '';
+    const quote = getOffers(metrics, options, { city, delivery, sort: String(src.sorteer || 'prijs') });
     // Eigen profiel niet aanbieden: bij jezelf bestellen kan niet.
     const offers = quote.offers.filter((o) => o.providerUserId !== req.user?.id);
 
@@ -184,9 +195,9 @@ router.post('/api/offertes', jsonBody({ limit: '10kb' }), (req, res) => {
       weight: weight(quote.totalWeightG),
       time: duration(quote.totalMinutes),
       title: offers.length
-        ? `${offers.length} ${offers.length === 1 ? 'aanbieder' : 'aanbieders'} · vanaf ${money(Math.min(...offers.map((o) => o.printCents)))}`
+        ? `${offers.length} ${offers.length === 1 ? 'aanbieder' : 'aanbieders'} · vanaf ${money(Math.min(...offers.map((o) => o.totalCents)))}`
         : 'Geen aanbieders gevonden',
-      html: String(offersHtml(tagOffers(offers), quote.tooLarge, options)),
+      html: String(offersHtml(tagOffers(offers), quote.tooLarge, options, delivery)),
     });
   } catch (err) {
     if (err instanceof ValidationError) return res.status(400).json({ error: err.message });
@@ -200,18 +211,22 @@ const TAGS = { price: 'Goedkoopst', near: 'Dichtbij', top: 'Best beoordeeld' };
 function tagOffers(offers) {
   if (offers.length < 2) return offers;
   const best = (score) => offers.reduce((a, b) => (score(b) < score(a) ? b : a));
-  const cheapest = best((o) => o.printCents);
+  const cheapest = best((o) => o.totalCents);
   const nearest = offers.some((o) => o.distanceKm !== null) ? best((o) => o.distanceKm ?? Infinity) : null;
   const rated = offers.filter((o) => o.reviewCount > 0);
   const top = rated.length ? rated.reduce((a, b) => (b.rating > a.rating || (b.rating === a.rating && b.reviewCount > a.reviewCount) ? b : a)) : null;
   return offers.map((o) => ({ ...o, tags: [o === cheapest && 'price', o === nearest && 'near', o === top && 'top'].filter(Boolean) }));
 }
 
-function offersHtml(offers, tooLarge, options) {
+function offersHtml(offers, tooLarge, options, delivery = '') {
   if (!offers.length) {
-    return html`<div class="empty"><p>${tooLarge
-      ? `Dit model past niet in de printers van de ${tooLarge === 1 ? 'aanbieder' : `${tooLarge} aanbieders`} met ${MATERIALS[options.material].label}. Probeer een kleinere schaal of een ander materiaal.`
-      : `Er is nu niemand beschikbaar die ${MATERIALS[options.material].label} print. Probeer een ander materiaal.`}</p></div>`;
+    const material = MATERIALS[options.material].label;
+    const text = tooLarge
+      ? 'Dit model is te groot voor de printers van onze aanbieders. Kies een ander doel of maak het kleiner onder "Zelf instellen".'
+      : delivery === 'pickup'
+        ? `Niemand in ${material} waar je kunt ophalen. Kies "Verzenden" of een ander doel.`
+        : `Er is nu niemand die in ${material} print. Kies een ander doel.`;
+    return html`<div class="empty"><p>${text}</p></div>`;
   }
   return html`${offers.map((o) => html`
     <article class="card offer">
@@ -220,15 +235,13 @@ function offersHtml(offers, tooLarge, options) {
         <div class="offer-who">
           <a href="/aanbieders/${o.providerId}"><strong>${o.name}</strong></a>
           <div class="meta">${rating(o.rating, o.reviewCount)} · ${o.city}${o.distanceKm !== null ? ` · ${o.distanceKm}\u00a0km` : ''}</div>
+          ${o.tags?.length ? html`<div class="offer-tags">${o.tags.map((t) => html`<span class="tag tag-${t}">${TAGS[t]}</span>`)}</div>` : ''}
         </div>
-        <div class="offer-price">${money(o.printCents)}</div>
+        <div class="offer-price">${money(o.totalCents)}</div>
       </div>
-      ${o.tags?.length ? html`<div class="offer-tags">${o.tags.map((t) => html`<span class="tag tag-${t}">${TAGS[t]}</span>`)}</div>` : ''}
-      <ul class="facts">
-        <li>${icon('clock')} Klaar in ± ${o.leadDays} ${o.leadDays === 1 ? 'werkdag' : 'werkdagen'}${o.queue ? ` · ${o.queue} in de wachtrij` : ''}</li>
-        <li>${icon('truck')} ${[o.pickup ? 'Ophalen' : '', o.shipping ? `Verzenden + ${money(o.shippingFeeCents)}` : ''].filter(Boolean).join(' · ')}</li>
-        <li>${icon('printer')} ${o.printerName}</li>
-      </ul>
-      <button type="button" class="btn btn-primary btn-block" data-choose="${o.providerId}">Kies ${o.name}</button>
+      <div class="offer-foot">
+        <p class="meta">Klaar in ± ${o.leadDays} ${o.leadDays === 1 ? 'werkdag' : 'werkdagen'}<br>${delivery === 'pickup' ? `Ophalen in ${o.city}` : delivery === 'shipping' ? `Incl. ${money(o.shippingFeeCents)} verzenden` : [o.pickup ? 'Ophalen' : '', o.shipping ? `verzenden + ${money(o.shippingFeeCents)}` : ''].filter(Boolean).join(' of ').replace(/^v/, 'V')}</p>
+        <button type="button" class="btn btn-primary" data-choose="${o.providerId}" aria-label="Kies ${o.name}">Kies</button>
+      </div>
     </article>`)}`;
 }

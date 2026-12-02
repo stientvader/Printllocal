@@ -124,6 +124,11 @@ test('offerte: prijs volgt de formule en is gelijk voor browser- en servermeting
   assert.ok(fromModel.html.includes(shown), `verwacht ${shown} in de offerte`);
   assert.equal(fromModel.html, fromBrowser.html);
 
+  // Met "verzenden" staat de prijs er inclusief verzendkosten.
+  const shipped = await (await guest.post('/api/offertes', { json: { ...OPTIONS, levering: 'shipping', model: ctx.token } })).json();
+  const inclusive = new Intl.NumberFormat('nl-NL', { style: 'currency', currency: 'EUR' }).format((ctx.expected.printCents + 695) / 100);
+  assert.ok(shipped.html.includes(inclusive) && shipped.title.includes(inclusive), `verwacht ${inclusive} inclusief verzenden`);
+
   // Te groot voor de printer (54 mm × 5 = 270 mm > 250 mm).
   const big = await (await guest.post('/api/offertes', { json: { ...OPTIONS, schaal: '500', model: ctx.token } })).json();
   assert.ok(!big.html.includes('data-choose'));

@@ -12,25 +12,36 @@ import { MATERIALS } from '../../shared/estimate.js';
 const ORDER_SQL = `
   SELECT o.*, m.filename, m.format, m.size_x, m.size_y, m.size_z, m.token AS model_token,
          p.display_name AS provider_name, p.city AS provider_city, p.user_id AS provider_user_id,
-         c.name AS customer_name
+         p.lead_time_days AS provider_lead_days, c.name AS customer_name,
+         EXISTS (SELECT 1 FROM proposals pr WHERE pr.order_id = o.id AND pr.status = 'open') AS has_proposal
     FROM orders o
     JOIN models m ON m.id = o.model_id
     JOIN providers p ON p.id = o.provider_id
     JOIN users c ON c.id = o.customer_id`;
 
-export function statusLabel(order) {
+/** Status in gewone woorden, vanuit de kijker ('customer' of 'provider'). */
+export function statusLabel(order, role = 'customer') {
+  const provider = role === 'provider';
   return {
-    awaiting_payment: 'Wacht op betaling',
-    paid: 'Wacht op acceptatie',
-    printing: 'In productie',
-    shipped: order.delivery === 'pickup' ? 'Klaar om op te halen' : 'Verzonden',
+    awaiting_payment: 'Nog niet betaald',
+    paid: order.has_proposal
+      ? provider ? 'Voorstel verstuurd' : 'Jouw reactie nodig'
+      : provider ? 'Nieuw' : 'Wacht op antwoord',
+    printing: 'Wordt geprint',
+    shipped: order.delivery === 'pickup' ? 'Ligt klaar' : 'Verzonden',
     completed: 'Afgerond',
     cancelled: 'Geannuleerd',
   }[order.status];
 }
 
-export const statusTone = (status) =>
-  ({ awaiting_payment: 'warn', paid: 'info', printing: 'info', shipped: 'info', completed: 'ok', cancelled: 'muted' })[status];
+/** 'warn' (geel) als de kijker zelf iets moet doen, anders rustig. */
+export function statusTone(order, role = 'customer') {
+  const mine = role === 'provider'
+    ? (order.status === 'paid' && !order.has_proposal) || order.status === 'printing'
+    : order.status === 'awaiting_payment' || order.status === 'shipped' || (order.status === 'paid' && !!order.has_proposal);
+  if (mine) return 'warn';
+  return { completed: 'ok', cancelled: 'muted' }[order.status] || 'info';
+}
 
 /** De bestelling met de rol van deze gebruiker, of null als hij er niets mee te maken heeft. */
 export function getOrderFor(user, id) {
@@ -113,7 +124,7 @@ export function payOrder(reference, method) {
       ).changes;
       if (paid) {
         const order = get(`${ORDER_SQL} WHERE o.id = ?`, payment.order_id);
-        notify(order, order.customer_id, `Bestelling #${order.id} is betaald (${money(order.total_cents)}). ${order.provider_name} kan de opdracht nu accepteren.`);
+        notify(order, order.customer_id, `Bestelling #${order.id} betaald · ${money(order.total_cents)}`);
         if (order.note) addMessage(ensureConversation(order.customer_id, order.provider_id), order.customer_id, order.note, { orderId: order.id });
       } else {
         // Betaald voor een bestelling die intussen is geannuleerd: meteen terugstorten.
@@ -131,23 +142,23 @@ function notify(order, actorId, body) {
 const ACTIONS = {
   cancel: {
     role: 'customer', from: ['awaiting_payment', 'paid'], to: 'cancelled', stamp: 'cancelled_at', refund: true,
-    text: (o) => `${o.customer_name} heeft bestelling #${o.id} geannuleerd. Het bedrag wordt teruggestort.`,
+    text: (o) => `Bestelling #${o.id} geannuleerd. Het bedrag wordt teruggestort.`,
   },
   accept: {
     role: 'provider', from: ['paid'], to: 'printing', stamp: 'accepted_at',
-    text: (o) => `${o.provider_name} heeft bestelling #${o.id} geaccepteerd en gaat aan de slag.`,
+    text: (o) => `Bestelling #${o.id} geaccepteerd`,
   },
   decline: {
     role: 'provider', from: ['paid'], to: 'cancelled', stamp: 'cancelled_at', refund: true,
-    text: (o) => `${o.provider_name} kan bestelling #${o.id} helaas niet uitvoeren. Het bedrag wordt teruggestort.`,
+    text: (o) => `Bestelling #${o.id} afgewezen. Het bedrag wordt teruggestort.`,
   },
   ship: {
     role: 'provider', from: ['printing'], to: 'shipped', stamp: 'shipped_at',
-    text: (o) => (o.delivery === 'pickup' ? `Bestelling #${o.id} ligt klaar om op te halen in ${o.provider_city}.` : `Bestelling #${o.id} is verzonden.`),
+    text: (o) => (o.delivery === 'pickup' ? `Bestelling #${o.id} ligt klaar in ${o.provider_city}` : `Bestelling #${o.id} verzonden`),
   },
   complete: {
     role: 'customer', from: ['shipped'], to: 'completed', stamp: 'completed_at',
-    text: (o) => `${o.customer_name} heeft bestelling #${o.id} ontvangen. De betaling wordt vrijgegeven aan ${o.provider_name}.`,
+    text: (o) => `Bestelling #${o.id} ontvangen`,
   },
 };
 
@@ -189,7 +200,7 @@ export function addReview(user, orderId, rating, comment) {
     'INSERT INTO reviews (order_id, provider_id, customer_id, rating, comment) VALUES (?, ?, ?, ?, ?)',
     order.id, order.provider_id, user.id, rating, String(comment || '').trim().slice(0, 1000),
   );
-  notify(order, user.id, `${order.customer_name} heeft bestelling #${order.id} beoordeeld met ${rating} van de 5 sterren.`);
+  notify(order, user.id, `Bestelling #${order.id} beoordeeld: ${'★'.repeat(rating)}`);
 }
 
 export const reviewForOrder = (orderId) => get('SELECT * FROM reviews WHERE order_id = ?', orderId);
@@ -247,7 +258,7 @@ export function createProposal(user, orderId, material, color, note) {
       order.id, material, color, note, offer.printerName, quote.totalWeightG, quote.totalMinutes, offer.materialCents,
       offer.machineCents, offer.startupCents, choice.totalCents, choice.feeCents, choice.payoutCents,
     );
-    notify(order, user.id, `${order.provider_name} stelt voor om bestelling #${order.id} in ${label(material, color)} te printen in plaats van ${label(order.material, order.color)} (${money(choice.totalCents)} in plaats van ${money(order.total_cents)}): “${note}”`);
+    notify(order, user.id, `Voorstel voor bestelling #${order.id}: ${label(material, color)} in plaats van ${label(order.material, order.color)}, ${money(choice.totalCents)}`);
   });
 }
 
@@ -263,7 +274,7 @@ function applyProposal(order, proposal) {
   run(`UPDATE proposals SET status = 'accepted' WHERE id = ?`, proposal.id);
   const refund = order.total_cents - proposal.total_cents;
   if (refund > 0) refundPart(order.id, refund);
-  notify(order, order.customer_id, `${order.customer_name} is akkoord met ${label(proposal.material, proposal.color)}${refund > 0 ? ` en krijgt ${money(refund)} terug` : ''}. ${order.provider_name} gaat aan de slag.`);
+  notify(order, order.customer_id, `Akkoord met ${label(proposal.material, proposal.color)}${refund > 0 ? ` · ${money(refund)} terug` : ''}`);
 }
 
 /**
@@ -280,7 +291,7 @@ export function answerProposal(user, orderId, accept) {
     if (!accept) {
       run(`UPDATE proposals SET status = 'declined' WHERE id = ?`, proposal.id);
       cancelOpenPayments(order.id);
-      notify(order, user.id, `${order.customer_name} houdt het liever bij ${label(order.material, order.color)}.`);
+      notify(order, user.id, `Voorstel afgewezen: het blijft ${label(order.material, order.color)}`);
       return {};
     }
     const extra = proposal.total_cents - order.total_cents;
@@ -300,6 +311,6 @@ export function withdrawProposal(user, orderId) {
     if (!order || order.role !== 'provider' || !proposal) throw new ValidationError('Er staat geen voorstel (meer) open.');
     run(`UPDATE proposals SET status = 'withdrawn' WHERE id = ?`, proposal.id);
     cancelOpenPayments(order.id);
-    notify(order, user.id, `${order.provider_name} heeft het voorstel voor ${label(proposal.material, proposal.color)} ingetrokken.`);
+    notify(order, user.id, `Voorstel voor ${label(proposal.material, proposal.color)} ingetrokken`);
   });
 }

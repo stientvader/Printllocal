@@ -127,10 +127,10 @@ function syncPurpose() {
   const material = MATERIALS[current.material];
   const advice = el('advice');
   if (key) {
-    advice.replaceChildren('Ons advies: ', Object.assign(document.createElement('strong'), { textContent: material.label }), `, omdat ${PURPOSES[key].why}. De aanbieder kijkt met je mee.`);
+    advice.replaceChildren('Ons advies: ', Object.assign(document.createElement('strong'), { textContent: material.label }), ` · ${PURPOSES[key].why}`);
   } else {
     const detail = material.tech === 'RESIN' ? '' : `, ${QUALITIES[current.quality].label.toLowerCase()}, ${INFILLS.find((i) => i.value === Number(current.infill))?.label.toLowerCase()} gevuld`;
-    advice.replaceChildren('Eigen instellingen: ', Object.assign(document.createElement('strong'), { textContent: material.label }), `${detail}.`);
+    advice.replaceChildren('Eigen instellingen: ', Object.assign(document.createElement('strong'), { textContent: material.label }), detail);
   }
 }
 
@@ -161,8 +161,6 @@ async function refresh() {
     if (id !== state.request) return; // er is al een nieuwere aanvraag onderweg
     if (res.ok) {
       el('s-size').textContent = out.size;
-      el('s-weight').textContent = out.weight;
-      el('s-time').textContent = out.time;
       el('offers-title').textContent = out.title;
       offers.innerHTML = out.html; // door de server opgebouwd en ge-escapet
       offers.removeAttribute('aria-busy');
@@ -238,7 +236,7 @@ offers.addEventListener('click', async (e) => {
   if (!button) return;
   const label = button.textContent;
   button.disabled = true;
-  if (!state.token) button.textContent = 'Bestand uploaden…';
+  if (!state.token) button.textContent = 'Uploaden…';
   try {
     const query = new URLSearchParams(new FormData(form));
     query.delete('plaats');
