@@ -1,1 +1,121 @@
 # Printllocal
+
+Marktplaats waar particulieren hun 3D-printer aanbieden en klanten een model laten printen.
+Een klant uploadt een STL- of OBJ-bestand, ziet direct een prijs per aanbieder, kiest er een en betaalt.
+Klant en aanbieder kunnen berichten sturen en na afloop beoordeelt de klant de aanbieder.
+
+Dit is een eerste werkende versie. **Betalingen zijn gesimuleerd**: er gaat geen echt geld om.
+
+## Starten
+
+Nodig: Node.js 22.13 of nieuwer.
+
+```bash
+npm install
+```
+
+```bash
+npm start
+```
+
+Open daarna <http://localhost:3000>. Bij de eerste start wordt voorbeelddata aangemaakt
+(zeven aanbieders, bestellingen in elke fase, beoordelingen). Op de inlogpagina staan twee demo-accounts:
+
+| Rol | E-mail | Wachtwoord |
+| --- | --- | --- |
+| Klant (Mila) | `klant@demo.nl` | `demo1234` |
+| Aanbieder (Sanne) | `aanbieder@demo.nl` | `demo1234` |
+
+Opnieuw beginnen: stop de server en verwijder de map `data/`.
+
+```bash
+npm test
+```
+
+draait de tests: het inlezen en meten van modellen, de prijsformule, en de hele keten via HTTP
+(profiel aanmaken → uploaden → bestellen → betalen → printen → ontvangen → beoordelen), inclusief
+controles dat buitenstaanders niet bij andermans bestellingen, bestanden of gesprekken kunnen.
+
+## Wat erin zit
+
+- **Aanbieders**: profiel met printers (techniek en bouwvolume), materialen (prijs per kg, kleuren),
+  uurtarief, starttarief, levertijd, ophalen/verzenden en een aan/uit-schakelaar voor beschikbaarheid.
+- **Klanten**: upload met 3D-voorbeeld, keuze voor materiaal, kwaliteit, vulling, schaal en aantal;
+  aanbieders sorteren op prijs, afstand of beoordeling.
+- **Bestellen**: afrekenen, (demo)betaling, statusverloop met acties voor beide kanten, download van het
+  bestand voor de aanbieder.
+- **Berichten**: één gesprek per klant en aanbieder; statuswijzigingen verschijnen er automatisch in.
+- **Beoordelingen**: 1 tot 5 sterren met toelichting, alleen na een afgeronde bestelling.
+
+## Hoe de prijs tot stand komt
+
+1. Het model wordt gemeten: volume, oppervlak en afmetingen (`shared/mesh.js`).
+2. Daaruit volgt een schatting van gewicht en printtijd (`shared/estimate.js`): wanden plus vulling
+   maal de dichtheid van het materiaal, en het materiaalvolume gedeeld door een gemiddelde printsnelheid.
+3. Per aanbieder: `gewicht × prijs per kg + printtijd × uurtarief + starttarief`. Alleen aanbieders
+   die het materiaal hebben én een printer waar het model in past, worden getoond.
+
+Het platform houdt 10% commissie in op de printprijs (`platformFeePct` in `src/config.js`).
+
+De browser meet het model zelf, zodat de prijs er al staat terwijl het bestand nog uploadt.
+Bij het bestellen rekent de server alles opnieuw uit op basis van zijn eigen meting; een prijs uit de
+browser wordt nooit vertrouwd.
+
+## Keuzes
+
+- **Eén Node-server met server-gerenderde pagina's** (Express, geen frontend-framework, geen buildstap).
+  Weinig bewegende delen, snel op een telefoon, en `npm install && npm start` is genoeg.
+- **SQLite via de ingebouwde `node:sqlite`**. Eén bestand in `data/`, geen databaseserver. Express is
+  daardoor de enige afhankelijkheid. De module geldt in Node 22 nog als experimenteel; alle
+  databasecode zit in `src/db.js`, dus overstappen op Postgres of `better-sqlite3` raakt één bestand.
+- **Mobiel eerst**: één kolom, tabbalk onderaan, grote aanraakvlakken, invoervelden van 16 px (geen
+  inzoomen op iOS). Op brede schermen verschijnt een menu bovenaan.
+- **Betalen via een naad** (`src/services/payments.js`): de rest van de app kent alleen "betaling
+  aanmaken / bevestigen / terugstorten". Het geld staat in het model vast tot de klant de ontvangst
+  bevestigt en gaat dan naar de aanbieder.
+- **Berichten met polling** (elke 4 seconden) in plaats van websockets: eenvoudiger en ruim voldoende.
+- **Afstand via een vaste lijst van plaatsen** (`src/cities.js`) in plaats van een externe geocoder.
+
+## Wat nog niet af is
+
+Dit hoort bij een eerste versie, maar moet geregeld zijn vóór echte gebruikers:
+
+- **Echte betalingen.** Gebruik voor een marktplaats Mollie Connect of Stripe Connect: die houden het
+  geld vast en betalen de aanbieder uit. Geld van klanten op een eigen rekening ontvangen en zelf
+  doorbetalen valt doorgaans onder de vergunningplicht voor betaaldiensten; laat dat toetsen voordat je
+  live gaat. Aanbieders moeten zich bij zo'n betaalprovider ook identificeren.
+- **De schatting is niet gekalibreerd.** De constanten in `shared/estimate.js` zijn vuistregels en nog
+  niet vergeleken met echte slicer-uitvoer. Het model wordt ook niet gecontroleerd op waterdichtheid.
+- **Geen e-mail**: geen bevestigingen, geen "wachtwoord vergeten", geen verificatie van e-mailadressen.
+- **Geen automatische afronding**: als de klant de ontvangst nooit bevestigt, blijft de betaling vaststaan.
+  Er is ook geen geschillenregeling of beheerpagina.
+- **Uploads worden niet opgeruimd**; bestanden zonder bestelling blijven staan.
+- **Juridisch**: algemene voorwaarden, privacyverklaring en btw zijn niet uitgewerkt.
+
+## Indeling
+
+```
+server.js              start de server (en de voorbeelddata in demo-modus)
+shared/                code die in de browser én op de server draait
+  mesh.js              STL/OBJ inlezen en meten
+  estimate.js          gewicht, printtijd, prijsformule, materialen
+src/
+  app.js               Express-app, beveiligingsheaders, foutafhandeling
+  db.js                databaseschema en hulpfuncties
+  routes/              pagina's en API per onderdeel
+  services/            regels: offertes, bestellingen, betalingen, berichten, accounts
+  views.js, html.js    layout en templating (alles wordt standaard ge-escapet)
+  seed.js              voorbeelddata
+public/                css en browser-JavaScript
+test/                  tests
+```
+
+## Instellingen
+
+| Variabele | Betekenis |
+| --- | --- |
+| `PORT` | Poort (standaard 3000) |
+| `DATA_DIR` | Map voor database en uploads (standaard `data/`); moet bij hosting op een blijvende schijf staan |
+| `DEMO=0` | Geen voorbeelddata en geen demo-accounts op de inlogpagina |
+| `NODE_ENV=production` | Sessiecookie alleen via https |
+| `TRUST_PROXY=1` | Zetten als de app achter een reverse proxy draait |

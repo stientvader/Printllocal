@@ -1,0 +1,145 @@
+import { html, raw, number } from './html.js';
+import { config } from './config.js';
+import { CITIES } from './cities.js';
+import { unreadCount } from './services/chat.js';
+import { statusLabel, statusTone } from './services/orders.js';
+
+const ICONS = {
+  home: '<path d="M3 11.5 12 4l9 7.5V20a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/>',
+  cube: '<path d="m12 2.5 8.5 4.8v9.4L12 21.5l-8.5-4.8V7.3z"/><path d="M12 12l8.5-4.7M12 12v9.5M12 12 3.5 7.3"/>',
+  list: '<path d="M6 3h12v18l-3-2-3 2-3-2-3 2z"/><path d="M9 8h6M9 12h6"/>',
+  chat: '<path d="M4 5h16v11H9.5L4 20z"/>',
+  user: '<circle cx="12" cy="8" r="4"/><path d="M4 21c0-4 3.6-6 8-6s8 2 8 6"/>',
+  pin: '<path d="M12 21s7-6.2 7-11a7 7 0 1 0-14 0c0 4.8 7 11 7 11z"/><circle cx="12" cy="10" r="2.5"/>',
+  clock: '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>',
+  truck: '<path d="M2 6h12v10H2zM14 10h4l4 3.5V16h-8z"/><circle cx="6.5" cy="18" r="2"/><circle cx="17.5" cy="18" r="2"/>',
+  upload: '<path d="M12 16V4M7 9l5-5 5 5M4 20h16"/>',
+  download: '<path d="M12 4v12M7 11l5 5 5-5M4 20h16"/>',
+  check: '<path d="m5 12.5 4.5 4.5L19 7"/>',
+  shield: '<path d="m12 3 8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6z"/><path d="m9 12 2 2 4-4"/>',
+  printer: '<path d="M4 4h16v16H4z"/><path d="M8 4v5h8V4M12 9v4M9 17h6"/>',
+  back: '<path d="m15 5-7 7 7 7"/>',
+  send: '<path d="m4 12 16-8-6 16-3-6z"/>',
+  bolt: '<path d="M13 2 5 13.5h6L10 22l9-12h-6z"/>',
+};
+
+export const icon = (name) => raw(`<svg class="icon" viewBox="0 0 24 24" aria-hidden="true">${ICONS[name]}</svg>`);
+
+const LOGO = raw(
+  '<svg class="logo-mark" viewBox="0 0 32 32" aria-hidden="true"><path d="M16 3 28 9.5v13L16 29 4 22.5v-13z" fill="#ff5c28"/><path d="M16 16 28 9.5M16 16v13M16 16 4 9.5" stroke="#17181c" stroke-width="2" fill="none" stroke-linejoin="round"/></svg>',
+);
+
+export function layout(req, { title, body, active = '', scripts = [], immersive = false }) {
+  const user = req.user;
+  const unread = user ? unreadCount(user.id) : 0;
+  const badge = unread ? html`<span class="badge-count">${unread > 9 ? '9+' : unread}</span>` : '';
+  const tabs = user
+    ? [
+        ['home', '/', 'Home', 'home'],
+        ['print', '/nieuw', 'Printen', 'cube'],
+        ['orders', '/bestellingen', 'Bestellingen', 'list'],
+        ['chat', '/berichten', 'Berichten', 'chat', badge],
+        ['account', '/account', 'Account', 'user'],
+      ]
+    : [
+        ['home', '/', 'Home', 'home'],
+        ['print', '/nieuw', 'Printen', 'cube'],
+        ['providers', '/aanbieders', 'Aanbieders', 'pin'],
+        ['account', '/inloggen', 'Inloggen', 'user'],
+      ];
+  const current = (key) => (key === active ? raw(' aria-current="page"') : '');
+  const flash = req.flash;
+
+  return String(html`<!doctype html>
+<html lang="nl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#f5f4f0">
+<title>${title ? `${title} · ` : ''}${config.siteName}</title>
+<link rel="icon" href="/icon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="/css/app.css">
+</head>
+<body class="${immersive ? 'immersive' : ''}">
+${config.demo ? html`<div class="demo-strip">Demo · betalingen zijn gesimuleerd</div>` : ''}
+<header class="topbar">
+  <a class="logo" href="/">${LOGO}<span>${config.siteName}</span></a>
+  <nav class="topnav" aria-label="Hoofdmenu">
+    <a href="/nieuw"${current('print')}>Printen</a>
+    <a href="/aanbieders"${current('providers')}>Aanbieders</a>
+    ${user
+      ? html`<a href="/bestellingen"${current('orders')}>Bestellingen</a>
+             <a href="/berichten"${current('chat')}>Berichten ${badge}</a>
+             <a href="/account"${current('account')}>Account</a>`
+      : html`<a href="/inloggen"${current('account')}>Inloggen</a>`}
+  </nav>
+  ${user
+    ? html`<a class="topbar-user" href="/account" aria-label="Account">${avatar(user.name, 'sm')}</a>`
+    : html`<a class="btn btn-small" href="/registreren">Aanmelden</a>`}
+</header>
+<main class="container">
+  ${flash ? html`<div class="notice notice-${flash.tone}" role="status">${flash.message}</div>` : ''}
+  ${body}
+</main>
+<nav class="tabbar" aria-label="Navigatie">
+  ${tabs.map(([key, href, label, ic, extra]) => html`<a href="${href}"${current(key)}><span class="tab-icon">${icon(ic)}${extra}</span>${label}</a>`)}
+</nav>
+<script type="module" src="/js/app.js"></script>
+${scripts.map((src) => html`<script type="module" src="${src}"></script>`)}
+</body>
+</html>`);
+}
+
+// ---------------------------------------------------------------- bouwstenen
+
+const AVATAR_HUES = [14, 200, 262, 150, 330, 42, 180];
+
+export function avatar(name, size = '') {
+  const initials = String(name).trim().split(/\s+/).slice(0, 2).map((w) => w[0]).join('').toUpperCase();
+  let sum = 0;
+  for (const ch of String(name)) sum += ch.codePointAt(0);
+  return html`<span class="avatar ${size ? `avatar-${size}` : ''} hue-${AVATAR_HUES[sum % AVATAR_HUES.length]}" aria-hidden="true">${initials}</span>`;
+}
+
+export function rating(value, count) {
+  if (!count) return html`<span class="rating rating-new">Nieuw</span>`;
+  return html`<span class="rating"><span class="star">★</span> ${number(value)} <span class="muted">(${count})</span></span>`;
+}
+
+export const stars = (n) => html`<span class="stars" aria-label="${n} van de 5 sterren">${'★'.repeat(n)}<span class="stars-off">${'★'.repeat(5 - n)}</span></span>`;
+
+export const statusBadge = (order) => html`<span class="badge badge-${statusTone(order.status)}">${statusLabel(order)}</span>`;
+
+export const errorBox = (message) => (message ? html`<div class="notice notice-error" role="alert">${message}</div>` : '');
+
+export function citySelect(name, value, { required = true, placeholder = 'Kies de dichtstbijzijnde plaats' } = {}) {
+  return html`<select name="${name}" id="${name}"${required ? raw(' required') : ''}>
+    <option value="">${placeholder}</option>
+    ${CITIES.map((c) => html`<option${c === value ? raw(' selected') : ''}>${c}</option>`)}
+  </select>`;
+}
+
+export const checked = (cond) => (cond ? raw(' checked') : '');
+export const selected = (cond) => (cond ? raw(' selected') : '');
+
+export function pageHead(title, { back = null, sub = '' } = {}) {
+  return html`<div class="page-head">
+    ${back ? html`<a class="back" href="${back}" aria-label="Terug">${icon('back')}</a>` : ''}
+    <div><h1>${title}</h1>${sub ? html`<p class="muted">${sub}</p>` : ''}</div>
+  </div>`;
+}
+
+export function emptyState(text, href, label) {
+  return html`<div class="empty"><p>${text}</p>${href ? html`<a class="btn btn-primary" href="${href}">${label}</a>` : ''}</div>`;
+}
+
+export function providerCard(p) {
+  return html`<a class="card provider-card" href="/aanbieders/${p.id}">
+    ${avatar(p.display_name)}
+    <div class="provider-card-body">
+      <div class="row-between"><strong>${p.display_name}</strong>${rating(p.rating, p.review_count)}</div>
+      <div class="meta">${icon('pin')} ${p.city} · ${p.available ? `± ${p.lead_time_days} werkdagen` : 'Tijdelijk niet beschikbaar'}</div>
+      <div class="chips">${p.materials.map((m) => html`<span class="chip">${m}</span>`)}</div>
+    </div>
+  </a>`;
+}
