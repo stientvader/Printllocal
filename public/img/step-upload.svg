@@ -1,0 +1,21 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120">
+  <defs>
+    <clipPath id="stpu-cf"><path d="M22 44H78V100H22Z"/></clipPath>
+    <clipPath id="stpu-cs"><path d="M78 44L98 30V86L78 100Z"/></clipPath>
+    <clipPath id="stpu-ca"><path d="M50 56L65 71H56V88H44V71H35Z"/></clipPath>
+  </defs>
+  <ellipse cx="60" cy="104" rx="38" ry="5.5" fill="#0F3F36" opacity=".12"/>
+  <g stroke="#0F3F36" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round">
+    <path d="M22 44H78V100H22Z" fill="#FF9BB8" stroke="none"/>
+    <path clip-path="url(#stpu-cf)" d="M22 49H78M22 54H78M22 59H78M22 64H78M22 69H78M22 74H78M22 79H78M22 84H78M22 89H78M22 94H78M22 99H78" stroke="#E77A9B" stroke-width="1.6" stroke-linecap="butt"/>
+    <path d="M78 44L98 30V86L78 100Z" fill="#E77A9B" stroke="none"/>
+    <path clip-path="url(#stpu-cs)" d="M78 49L98 35M78 54L98 40M78 59L98 45M78 64L98 50M78 69L98 55M78 74L98 60M78 79L98 65M78 84L98 70M78 89L98 75M78 94L98 80M78 99L98 85" stroke-opacity=".22" stroke-width="1.4" stroke-linecap="butt"/>
+    <path d="M22 44L42 30H98L78 44Z" fill="#FF9BB8"/>
+    <path d="M22 44H78V100H22Z" fill="none"/>
+    <path d="M78 44L98 30V86L78 100Z" fill="none"/>
+    <path d="M50 56L65 71H56V88H44V71H35Z" transform="translate(3 -2)" fill="#E77A9B"/>
+    <path d="M50 56L65 71H56V88H44V71H35Z" fill="#FFFFFF"/>
+    <path clip-path="url(#stpu-ca)" d="M34 61H66M34 66H66M34 71H66M34 76H66M34 81H66M34 86H66" stroke="#FF9BB8" stroke-opacity=".55" stroke-width="1.2" stroke-linecap="butt"/>
+    <path d="M50 56L65 71H56V88H44V71H35Z" fill="none"/>
+  </g>
+</svg>

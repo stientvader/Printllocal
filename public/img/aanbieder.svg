@@ -1,0 +1,69 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 260">
+  <defs>
+    <clipPath id="anb-ch"><path d="M106 196C96 187 78 174 78 157C78 147 85 140 94 140C101 140 107 144 110 149C113 144 119 140 126 140C135 140 142 147 142 157C142 174 124 187 114 196Z"/></clipPath>
+    <clipPath id="anb-c1"><path d="M224 217V230A34 10 0 0 0 292 230V217Z"/></clipPath>
+    <clipPath id="anb-c2"><path d="M219 204V217A34 10 0 0 0 287 217V204Z"/></clipPath>
+    <clipPath id="anb-c3"><path d="M226 191V204A34 10 0 0 0 294 204V191Z"/></clipPath>
+  </defs>
+  <ellipse cx="110" cy="242" rx="98" ry="6" fill="#0F3F36" opacity=".12"/>
+  <ellipse cx="258" cy="242" rx="40" ry="5" fill="#0F3F36" opacity=".12"/>
+  <g fill="#FFFFFF">
+    <path d="M282 131Q282 140 291 140Q282 140 282 149Q282 140 273 140Q282 140 282 131Z"/>
+    <path d="M232 63Q232 70 239 70Q232 70 232 77Q232 70 225 70Q232 70 232 63Z"/>
+    <path d="M40 19Q40 26 47 26Q40 26 40 33Q40 26 33 26Q40 26 40 19Z"/>
+  </g>
+  <g fill="#FFD25E">
+    <circle cx="296" cy="96" r="3.5"/>
+    <circle cx="214" cy="160" r="3"/>
+  </g>
+  <g stroke="#0F3F36" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round">
+    <!-- spool -->
+    <circle cx="132" cy="32" r="22" fill="#FFD25E"/>
+    <circle cx="132" cy="32" r="16" fill="#0F3F36"/>
+    <circle cx="132" cy="32" r="12" fill="none" stroke="#FFF7EA" stroke-opacity=".35" stroke-width="1.4"/>
+    <circle cx="132" cy="32" r="7.5" fill="#FFD25E"/>
+    <circle cx="132" cy="32" r="2.5" fill="#0F3F36" stroke="none"/>
+    <!-- frame -->
+    <rect x="32" y="66" width="16" height="144" rx="4" fill="#FFF7EA"/>
+    <rect x="172" y="66" width="16" height="144" rx="4" fill="#FFF7EA"/>
+    <rect x="24" y="54" width="172" height="18" rx="8" fill="#FFF7EA"/>
+    <!-- filament -->
+    <path d="M118 44C96 50 92 76 112 90" fill="none" stroke-width="3"/>
+    <!-- gantry -->
+    <rect x="46" y="102" width="128" height="9" rx="4.5" fill="#FFFFFF"/>
+    <rect x="27" y="95" width="26" height="23" rx="6" fill="#FFFFFF"/>
+    <rect x="167" y="95" width="26" height="23" rx="6" fill="#FFFFFF"/>
+    <!-- head (nozzle over right lobe) -->
+    <rect x="119" y="121" width="14" height="8" rx="2" fill="#E9B23A"/>
+    <path d="M121 129H131L128.5 135H123.5Z" fill="#E9B23A"/>
+    <rect x="104" y="88" width="44" height="34" rx="8" fill="#FFFFFF"/>
+    <circle cx="126" cy="105" r="9" fill="#FF9BB8"/>
+    <circle cx="126" cy="105" r="2.5" fill="#0F3F36" stroke="none"/>
+    <!-- base + bed -->
+    <rect x="36" y="230" width="18" height="10" rx="3" fill="#0F3F36"/>
+    <rect x="166" y="230" width="18" height="10" rx="3" fill="#0F3F36"/>
+    <rect x="22" y="206" width="176" height="28" rx="9" fill="#0F3F36"/>
+    <rect x="34" y="213" width="32" height="14" rx="3.5" fill="#FFF7EA" stroke="none"/>
+    <circle cx="80" cy="220" r="5" fill="#FFD25E" stroke="none"/>
+    <rect x="58" y="196" width="104" height="10" rx="3" fill="#FFFFFF"/>
+    <!-- pine heart, layer by layer -->
+    <path d="M106 196C96 187 78 174 78 157C78 147 85 140 94 140C101 140 107 144 110 149C113 144 119 140 126 140C135 140 142 147 142 157C142 174 124 187 114 196Z" fill="#0F3F36"/>
+    <path clip-path="url(#anb-ch)" d="M76 144H144M76 149H144M76 154H144M76 159H144M76 164H144M76 169H144M76 174H144M76 179H144M76 184H144M76 189H144M76 194H144" stroke="#FFF7EA" stroke-opacity=".3" stroke-width="1.4" stroke-linecap="butt"/>
+    <!-- coins -->
+    <path d="M224 217V230A34 10 0 0 0 292 230V217Z" fill="#FFD25E"/>
+    <path clip-path="url(#anb-c1)" d="M224 220A34 10 0 0 0 292 220M224 223A34 10 0 0 0 292 223M224 226A34 10 0 0 0 292 226M224 229A34 10 0 0 0 292 229" fill="none" stroke="#E9B23A" stroke-width="1.6" stroke-linecap="butt"/>
+    <path d="M224 217V230A34 10 0 0 0 292 230V217Z" fill="none"/>
+    <ellipse cx="258" cy="217" rx="34" ry="10" fill="#FFD25E"/>
+    <ellipse cx="258" cy="217" rx="25" ry="6.5" fill="none" stroke="#E9B23A" stroke-width="2"/>
+    <path d="M219 204V217A34 10 0 0 0 287 217V204Z" fill="#FFD25E"/>
+    <path clip-path="url(#anb-c2)" d="M219 207A34 10 0 0 0 287 207M219 210A34 10 0 0 0 287 210M219 213A34 10 0 0 0 287 213M219 216A34 10 0 0 0 287 216" fill="none" stroke="#E9B23A" stroke-width="1.6" stroke-linecap="butt"/>
+    <path d="M219 204V217A34 10 0 0 0 287 217V204Z" fill="none"/>
+    <ellipse cx="253" cy="204" rx="34" ry="10" fill="#FFD25E"/>
+    <ellipse cx="253" cy="204" rx="25" ry="6.5" fill="none" stroke="#E9B23A" stroke-width="2"/>
+    <path d="M226 191V204A34 10 0 0 0 294 204V191Z" fill="#FFD25E"/>
+    <path clip-path="url(#anb-c3)" d="M226 194A34 10 0 0 0 294 194M226 197A34 10 0 0 0 294 197M226 200A34 10 0 0 0 294 200M226 203A34 10 0 0 0 294 203" fill="none" stroke="#E9B23A" stroke-width="1.6" stroke-linecap="butt"/>
+    <path d="M226 191V204A34 10 0 0 0 294 204V191Z" fill="none"/>
+    <ellipse cx="260" cy="191" rx="34" ry="10" fill="#FFD25E"/>
+    <ellipse cx="260" cy="191" rx="25" ry="6.5" fill="none" stroke="#E9B23A" stroke-width="2"/>
+  </g>
+</svg>

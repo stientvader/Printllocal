@@ -17,36 +17,38 @@ router.get('/', (req, res) => {
   const body = html`
     <section class="hero">
       <p class="eyebrow">3D-printen in de buurt</p>
-      <h1>Laat je 3D-model printen door iemand bij jou om de hoek</h1>
-      <p class="lead">Upload je STL- of OBJ-bestand, zie direct wat het kost en kies zelf wie het print.</p>
+      <h1>Laat het printen bij de <em>buren</em></h1>
+      <p class="lead">Upload je 3D-model, zie direct wat het kost en kies zelf wie het print.</p>
       <a class="btn btn-accent btn-large btn-block" href="/nieuw">${icon('upload')} Upload je model</a>
       <ul class="trust">
         <li>${icon('bolt')} Direct een prijs</li>
         <li>${icon('shield')} Veilig betalen</li>
         <li>${icon('pin')} Ophalen of verzenden</li>
       </ul>
+      <img class="hero-art" src="/img/hero.svg" alt="" width="400" height="360">
     </section>
 
     <section>
       <h2>Zo werkt het</h2>
       <ol class="steps">
-        <li><span class="step-n">1</span><div><strong>Upload je model</strong><p>We berekenen gewicht en printtijd en tonen meteen een prijs.</p></div></li>
-        <li><span class="step-n">2</span><div><strong>Kies een aanbieder</strong><p>Vergelijk op prijs, afstand, levertijd en beoordelingen.</p></div></li>
-        <li><span class="step-n">3</span><div><strong>Betaal en ontvang</strong><p>Je betaling staat vast tot je de print hebt ontvangen.</p></div></li>
+        <li><img class="step-art" src="/img/step-upload.svg" alt="" width="72" height="72"><div><strong>1. Upload</strong><p>We meten je model en tonen meteen een prijs.</p></div></li>
+        <li><img class="step-art" src="/img/step-kies.svg" alt="" width="72" height="72"><div><strong>2. Kies</strong><p>Vergelijk op prijs, afstand, levertijd en beoordelingen.</p></div></li>
+        <li><img class="step-art" src="/img/step-ontvang.svg" alt="" width="72" height="72"><div><strong>3. Ontvang</strong><p>Je betaling staat vast tot je de print in handen hebt.</p></div></li>
       </ol>
     </section>
 
     ${top.length
       ? html`<section>
-          <div class="row-between"><h2>Aanbieders</h2><a class="link" href="/aanbieders">Bekijk alle</a></div>
+          <div class="row-between"><h2>Printers bij jou in de buurt</h2><a class="link" href="/aanbieders">Bekijk alle</a></div>
           <div class="stack">${top.map(providerCard)}</div>
         </section>`
       : ''}
 
     <section class="card cta-card">
       <h2>Staat jouw printer vaak stil?</h2>
-      <p>Maak een profiel, stel je eigen tarieven in en ontvang opdrachten uit de buurt.</p>
+      <p>Maak een profiel, stel je eigen tarieven in en print voor de buurt.</p>
       <a class="btn btn-primary" href="/aanbieder">Word aanbieder</a>
+      <img class="cta-art" src="/img/aanbieder.svg" alt="" width="320" height="260">
     </section>`;
   res.send(layout(req, { title: '', body, active: 'home' }));
 });

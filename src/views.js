@@ -25,9 +25,13 @@ const ICONS = {
 
 export const icon = (name) => raw(`<svg class="icon" viewBox="0 0 24 24" aria-hidden="true">${ICONS[name]}</svg>`);
 
-const LOGO = raw(
-  '<svg class="logo-mark" viewBox="0 0 32 32" aria-hidden="true"><path d="M16 3 28 9.5v13L16 29 4 22.5v-13z" fill="#ff5c28"/><path d="M16 16 28 9.5M16 16v13M16 16 4 9.5" stroke="#17181c" stroke-width="2" fill="none" stroke-linejoin="round"/></svg>',
+// Beeldmerk: een locatiepin die uit geprinte lagen is opgebouwd.
+const LOGO_MARK = raw(
+  '<svg class="logo-mark" viewBox="0 0 30 32" aria-hidden="true"><defs><clipPath id="logo-pin"><path d="M15 31C15 31 3 19.6 3 12.2a12 12 0 0 1 24 0C27 19.6 15 31 15 31Z"/></clipPath></defs>' +
+    '<g clip-path="url(#logo-pin)"><rect width="30" height="32" fill="#0f3f36"/><rect y="10.4" width="30" height="4.6" fill="#ff9bb8"/><rect y="15.8" width="30" height="4.6" fill="#ffd25e"/><rect y="21.2" width="30" height="4.6" fill="#ff9bb8"/><rect y="26.6" width="30" height="6" fill="#ffd25e"/></g>' +
+    '<circle cx="15" cy="12" r="4.2" fill="#fff7ea"/><path d="M15 31C15 31 3 19.6 3 12.2a12 12 0 0 1 24 0C27 19.6 15 31 15 31Z" fill="none" stroke="#0f3f36" stroke-width="2" stroke-linejoin="round"/></svg>',
 );
+const LOGO = html`${LOGO_MARK}<span>print<span class="logo-ll">ll</span>ocal</span>`;
 
 export function layout(req, { title, body, active = '', scripts = [], immersive = false }) {
   const user = req.user;
@@ -55,15 +59,16 @@ export function layout(req, { title, body, active = '', scripts = [], immersive 
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="theme-color" content="#f5f4f0">
+<meta name="theme-color" content="#fff7ea">
 <title>${title ? `${title} · ` : ''}${config.siteName}</title>
 <link rel="icon" href="/icon.svg" type="image/svg+xml">
+<link rel="preload" href="/fonts/bricolage-grotesque.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="/css/app.css">
 </head>
 <body class="${immersive ? 'immersive' : ''}">
 ${config.demo ? html`<div class="demo-strip">Demo · betalingen zijn gesimuleerd</div>` : ''}
 <header class="topbar">
-  <a class="logo" href="/">${LOGO}<span>${config.siteName}</span></a>
+  <a class="logo" href="/" aria-label="${config.siteName}">${LOGO}</a>
   <nav class="topnav" aria-label="Hoofdmenu">
     <a href="/nieuw"${current('print')}>Printen</a>
     <a href="/aanbieders"${current('providers')}>Aanbieders</a>
@@ -80,6 +85,7 @@ ${config.demo ? html`<div class="demo-strip">Demo · betalingen zijn gesimuleerd
 <main class="container">
   ${flash ? html`<div class="notice notice-${flash.tone}" role="status">${flash.message}</div>` : ''}
   ${body}
+  ${immersive ? '' : html`<footer class="footer"><span class="logo">${LOGO}</span><span>Laag voor laag, bij jou om de hoek.</span></footer>`}
 </main>
 <nav class="tabbar" aria-label="Navigatie">
   ${tabs.map(([key, href, label, ic, extra]) => html`<a href="${href}"${current(key)}><span class="tab-icon">${icon(ic)}${extra}</span>${label}</a>`)}
@@ -92,13 +98,13 @@ ${scripts.map((src) => html`<script type="module" src="${src}"></script>`)}
 
 // ---------------------------------------------------------------- bouwstenen
 
-const AVATAR_HUES = [14, 200, 262, 150, 330, 42, 180];
+const AVATAR_TONES = ['pink', 'sun', 'pine', 'mint', 'blush'];
 
 export function avatar(name, size = '') {
   const initials = String(name).trim().split(/\s+/).slice(0, 2).map((w) => w[0]).join('').toUpperCase();
   let sum = 0;
   for (const ch of String(name)) sum += ch.codePointAt(0);
-  return html`<span class="avatar ${size ? `avatar-${size}` : ''} hue-${AVATAR_HUES[sum % AVATAR_HUES.length]}" aria-hidden="true">${initials}</span>`;
+  return html`<span class="avatar ${size ? `avatar-${size}` : ''} tone-${AVATAR_TONES[sum % AVATAR_TONES.length]}" aria-hidden="true">${initials}</span>`;
 }
 
 export function rating(value, count) {

@@ -47,6 +47,21 @@ controles dat buitenstaanders niet bij andermans bestellingen, bestanden of gesp
 - **Berichten**: één gesprek per klant en aanbieder; statuswijzigingen verschijnen er automatisch in.
 - **Beoordelingen**: 1 tot 5 sterren met toelichting, alleen na een afgeronde bestelling.
 
+## Huisstijl (versie 2)
+
+"Laag voor laag, bij jou om de hoek." Het terugkerende motief is de laag van een 3D-print.
+
+- **Kleuren**: dennengroen `#0F3F36`, tompouce-roze `#FF9BB8`, botergeel `#FFD25E`, crème `#FFF7EA` en wit.
+  Ze staan als variabelen bovenaan `public/css/app.css`.
+- **Lagen**: kaarten rusten op twee gestapelde strepen (roze en geel), knoppen op een donkere laag die
+  indrukt als je erop tikt. De voortgang van een bestelling groeit als een print van onder naar boven,
+  en het 3D-voorbeeld toont het model in roze met zichtbare printlagen op een bouwplaat met stippen.
+- **Beeldmerk**: een locatiepin die uit geprinte lagen is opgebouwd; in het woordmerk krijgt de dubbele l
+  dezelfde twee lagen als onderstreping.
+- **Letters**: Bricolage Grotesque voor koppen en Figtree voor lopende tekst, allebei open source
+  (SIL OFL, zie `public/fonts/OFL.txt`) en vanaf de eigen server geladen.
+- **Illustraties**: de SVG's in `public/img/` zijn met de hand getekend in dezelfde kleuren.
+
 ## Hoe de prijs tot stand komt
 
 1. Het model wordt gemeten: volume, oppervlak en afmetingen (`shared/mesh.js`).

@@ -1,4 +1,4 @@
-// Kleine WebGL-viewer voor het geüploade model: vlak belicht, draait langzaam
+// Kleine WebGL-viewer voor het geüploade model: belicht met zichtbare printlagen, draait langzaam
 // rond en is met een horizontale veeg te draaien. Geen bibliotheek nodig.
 
 const VERTEX = `
@@ -7,19 +7,24 @@ attribute vec3 normal;
 uniform mat3 rotation;
 uniform vec2 scale;
 varying vec3 vNormal;
+varying float vHeight;
 void main() {
   vec3 p = rotation * position;
   vNormal = rotation * normal;
+  vHeight = position.z;
   gl_Position = vec4(p.x * scale.x, p.y * scale.y, -p.z * 0.5, 1.0);
 }`;
 
 const FRAGMENT = `
 precision mediump float;
 varying vec3 vNormal;
+varying float vHeight;
 void main() {
   // abs(): ook driehoeken met omgekeerde normaal worden netjes belicht.
   float light = abs(dot(normalize(vNormal), normalize(vec3(0.35, 0.55, 0.75))));
-  gl_FragColor = vec4(vec3(1.0, 0.36, 0.16) * (0.32 + 0.68 * light), 1.0);
+  // Printlagen: om de zoveel hoogte een iets donkerdere band, zoals bij een echte print.
+  float layer = 1.0 - 0.13 * step(0.5, fract(vHeight * 26.0));
+  gl_FragColor = vec4(vec3(1.0, 0.61, 0.72) * (0.5 + 0.5 * light) * layer, 1.0);
 }`;
 
 const TILT = (-65 * Math.PI) / 180; // model staat met z omhoog; we kijken er schuin bovenop

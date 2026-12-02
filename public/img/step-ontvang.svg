@@ -1,0 +1,21 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120">
+  <defs>
+    <path id="stpo-g" d="M64.4 55.1L63.8 60.8A21 21 0 0 1 58.2 60.8L57.6 55.1A15.5 15.5 0 0 1 52.7 53.1L52.7 53.1L48.3 56.7A21 21 0 0 1 44.3 52.7L47.9 48.3A15.5 15.5 0 0 1 45.9 43.4L45.9 43.4L40.2 42.8A21 21 0 0 1 40.2 37.2L45.9 36.6A15.5 15.5 0 0 1 47.9 31.7L47.9 31.7L44.3 27.3A21 21 0 0 1 48.3 23.3L52.7 26.9A15.5 15.5 0 0 1 57.6 24.9L57.6 24.9L58.2 19.2A21 21 0 0 1 63.8 19.2L64.4 24.9A15.5 15.5 0 0 1 69.3 26.9L69.3 26.9L73.7 23.3A21 21 0 0 1 77.7 27.3L74.1 31.7A15.5 15.5 0 0 1 76.1 36.6L76.1 36.6L81.8 37.2A21 21 0 0 1 81.8 42.8L76.1 43.4A15.5 15.5 0 0 1 74.1 48.3L74.1 48.3L77.7 52.7A21 21 0 0 1 73.7 56.7L69.3 53.1A15.5 15.5 0 0 1 64.4 55.1ZM66.5 40A5.5 5.5 0 1 0 55.5 40A5.5 5.5 0 1 0 66.5 40Z"/>
+    <clipPath id="stpo-cg"><use href="#stpo-g" clip-rule="evenodd"/></clipPath>
+  </defs>
+  <ellipse cx="60" cy="104" rx="38" ry="5.5" fill="#0F3F36" opacity=".12"/>
+  <g stroke="#0F3F36" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round">
+    <path d="M78 66L98 52V86L78 100Z" fill="#FFF7EA"/>
+    <path d="M78 66L98 52V86L78 100Z" fill="#0F3F36" fill-opacity=".1" stroke="none"/>
+    <path d="M22 66H78V100H22Z" fill="#FFF7EA"/>
+    <path d="M22 66L42 52H98L78 66Z" fill="#FFFFFF"/>
+    <path d="M43.5 66L63.5 52H76.5L56.5 66Z" fill="#FFD25E"/>
+    <path d="M43.5 66H56.5V81L53.25 79L50 81L46.75 79L43.5 81Z" fill="#FFD25E"/>
+    <rect x="58" y="80" width="14" height="10" rx="2" fill="#FFFFFF"/>
+    <path d="M61.5 83.5H68.5M61.5 86.5H66" stroke-width="1.5" stroke-opacity=".5"/>
+    <use href="#stpo-g" transform="translate(3.5 -2.5)" fill="#E77A9B" fill-rule="evenodd"/>
+    <use href="#stpo-g" fill="#FF9BB8" stroke="none" fill-rule="evenodd"/>
+    <path clip-path="url(#stpo-cg)" d="M40 23H82M40 27.5H82M40 32H82M40 36.5H82M40 41H82M40 45.5H82M40 50H82M40 54.5H82M40 59H82" stroke="#E77A9B" stroke-width="1.6" stroke-linecap="butt"/>
+    <use href="#stpo-g" fill="none"/>
+  </g>
+</svg>

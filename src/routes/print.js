@@ -170,13 +170,26 @@ router.post('/api/offertes', jsonBody({ limit: '10kb' }), (req, res) => {
       title: offers.length
         ? `${offers.length} ${offers.length === 1 ? 'aanbieder' : 'aanbieders'} · vanaf ${money(Math.min(...offers.map((o) => o.printCents)))}`
         : 'Geen aanbieders gevonden',
-      html: String(offersHtml(offers, quote.tooLarge, options)),
+      html: String(offersHtml(tagOffers(offers), quote.tooLarge, options)),
     });
   } catch (err) {
     if (err instanceof ValidationError) return res.status(400).json({ error: err.message });
     throw err;
   }
 });
+
+const TAGS = { price: 'Goedkoopst', near: 'Dichtbij', top: 'Best beoordeeld' };
+
+/** Markeert de goedkoopste, dichtstbijzijnde en best beoordeelde aanbieder (alleen als er iets te kiezen valt). */
+function tagOffers(offers) {
+  if (offers.length < 2) return offers;
+  const best = (score) => offers.reduce((a, b) => (score(b) < score(a) ? b : a));
+  const cheapest = best((o) => o.printCents);
+  const nearest = offers.some((o) => o.distanceKm !== null) ? best((o) => o.distanceKm ?? Infinity) : null;
+  const rated = offers.filter((o) => o.reviewCount > 0);
+  const top = rated.length ? rated.reduce((a, b) => (b.rating > a.rating || (b.rating === a.rating && b.reviewCount > a.reviewCount) ? b : a)) : null;
+  return offers.map((o) => ({ ...o, tags: [o === cheapest && 'price', o === nearest && 'near', o === top && 'top'].filter(Boolean) }));
+}
 
 function offersHtml(offers, tooLarge, options) {
   if (!offers.length) {
@@ -194,6 +207,7 @@ function offersHtml(offers, tooLarge, options) {
         </div>
         <div class="offer-price">${money(o.printCents)}</div>
       </div>
+      ${o.tags?.length ? html`<div class="offer-tags">${o.tags.map((t) => html`<span class="tag tag-${t}">${TAGS[t]}</span>`)}</div>` : ''}
       <ul class="facts">
         <li>${icon('clock')} Klaar in ± ${o.leadDays} ${o.leadDays === 1 ? 'werkdag' : 'werkdagen'}${o.queue ? ` · ${o.queue} in de wachtrij` : ''}</li>
         <li>${icon('truck')} ${[o.pickup ? 'Ophalen' : '', o.shipping ? `Verzenden + ${money(o.shippingFeeCents)}` : ''].filter(Boolean).join(' · ')}</li>

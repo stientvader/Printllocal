@@ -1,0 +1,22 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120">
+  <defs>
+    <path id="stpk-p" d="M60 101C52 90 32 71 32 46A28 28 0 0 1 88 46C88 71 68 90 60 101ZM70 46A10 10 0 1 0 50 46A10 10 0 1 0 70 46Z"/>
+    <clipPath id="stpk-cp"><use href="#stpk-p" clip-rule="evenodd"/></clipPath>
+  </defs>
+  <ellipse cx="60" cy="104" rx="38" ry="5.5" fill="#0F3F36" opacity=".12"/>
+  <g stroke="#0F3F36" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round">
+    <use href="#stpk-p" transform="translate(3.5 -2.5)" fill="#E77A9B" fill-rule="evenodd"/>
+    <g clip-path="url(#stpk-cp)" stroke="none">
+      <rect x="28" y="14" width="64" height="27" fill="#FF9BB8"/>
+      <rect x="28" y="41" width="64" height="24" fill="#FFD25E"/>
+      <rect x="28" y="65" width="64" height="40" fill="#0F3F36"/>
+    </g>
+    <g clip-path="url(#stpk-cp)" stroke-width="1.6" stroke-linecap="butt">
+      <path d="M28 23H92M28 27.5H92M28 32H92" stroke="#E77A9B"/>
+      <path d="M28 45.5H92M28 50H92M28 54.5H92M28 59H92" stroke="#E9B23A"/>
+      <path d="M28 69.5H92M28 74H92M28 78.5H92M28 83H92M28 87.5H92M28 92H92M28 96.5H92" stroke="#FFF7EA" stroke-opacity=".3"/>
+      <path d="M28 41H92M28 65H92" stroke-width="2"/>
+    </g>
+    <use href="#stpk-p" fill="none"/>
+  </g>
+</svg>
