@@ -8,11 +8,14 @@ import { flash } from '../flash.js';
 import { getOffers, parseOptions, optionsQuery, modelMetrics, ValidationError } from '../services/quotes.js';
 import {
   createOrder, payOrder, getOrderFor, ordersAsCustomer, ordersAsProvider, allowedActions, performAction,
-  addReview, reviewForOrder, openProposal, proposalChoices, createProposal, answerProposal, withdrawProposal,
+  addReview, reviewForOrder, orderEvents, AUTO_COMPLETE_DAYS, openProposal, proposalChoices, createProposal, answerProposal, withdrawProposal,
 } from '../services/orders.js';
 import { paymentByReference, openPayment } from '../services/payments.js';
 import { MATERIALS, QUALITIES, INFILLS, PURPOSES } from '../../shared/estimate.js';
 import { modelPath } from './print.js';
+import { photoPicker, detailFields, photoStrip, briefBlock, open } from '../briefviews.js';
+import { attachmentsOf } from '../services/briefs.js';
+import { requestsOfCustomer } from '../services/requests.js';
 
 export const router = Router();
 router.use(['/bestellen', '/betalen', '/bestellingen'], requireUser);
@@ -107,8 +110,15 @@ function checkoutPage(req, res, ctx, { error = '', values = {} } = {}) {
       <label id="address-field"${delivery === 'shipping' ? '' : raw(' hidden')}>Verzendadres
         <textarea name="adres" rows="3" maxlength="300" autocomplete="street-address" placeholder="Naam, straat en huisnummer, postcode en plaats">${values.adres ?? ''}</textarea></label>
 
-      <label>Opmerking <span class="muted">(optioneel)</span>
-        <textarea name="opmerking" rows="2" maxlength="1000" placeholder="Bijvoorbeeld: moet om een as van 8 mm passen">${values.opmerking ?? ''}</textarea></label>
+      <details class="advanced"${open(['opmerking', 'past', 'belasting', 'afwerking', 'deadline'].some((k) => values[k]))}>
+        <summary>Meer vertellen (optioneel)</summary>
+        <div class="form">
+          <label>Opmerking
+            <textarea name="opmerking" rows="2" maxlength="1000" placeholder="Iets wat ${offer.name} moet weten?">${values.opmerking ?? ''}</textarea></label>
+          ${photoPicker('Foto\'s', 'Bijvoorbeeld van de plek waar het komt.')}
+          ${detailFields(values)}
+        </div>
+      </details>
 
       <section class="card">
         <dl class="price" id="price" data-print="${offer.printCents}">
@@ -141,7 +151,7 @@ router.post('/bestellen', (req, res) => {
     ctx = loadCheckout(b);
     const order = createOrder(req.user, {
       token: b.model, providerId: ctx.offer.providerId, options: ctx.options,
-      color: b.kleur, delivery: b.levering, address: b.adres, note: b.opmerking,
+      color: b.kleur, delivery: b.levering, address: b.adres, note: b.opmerking, details: b, photos: b.foto,
     });
     res.redirect(303, order.checkoutUrl);
   } catch (err) {
@@ -218,6 +228,7 @@ router.get('/bestellingen', (req, res) => {
   const isProvider = !!req.user.provider_id;
   const showProvider = isProvider && req.query.rol !== 'klant';
   const orders = showProvider ? ordersAsProvider(req.user.provider_id) : ordersAsCustomer(req.user.id);
+  const requests = showProvider ? [] : requestsOfCustomer(req.user.id);
 
   const body = html`
     ${pageHead(showProvider ? 'Opdrachten' : 'Bestellingen')}
@@ -227,9 +238,16 @@ router.get('/bestellingen', (req, res) => {
           <a href="/bestellingen?rol=klant"${showProvider ? '' : raw(' aria-current="page"')}>Mijn bestellingen</a>
         </div>`
       : ''}
+    ${requests.length
+      ? html`<div class="stack">${requests.map((r) => html`
+          <a class="card order-card" href="/aanvragen/${r.id}">
+            <div class="row-between"><strong>${r.title}</strong><span class="badge badge-${r.offer_count ? 'warn' : 'info'}">${r.offer_count ? `${r.offer_count} ${r.offer_count === 1 ? 'offerte' : 'offertes'}` : 'Wacht op offertes'}</span></div>
+            <div class="meta">Aanvraag · ${dateShort(r.created_at)}</div>
+          </a>`)}</div>`
+      : ''}
     ${orders.length
       ? html`<div class="stack">${orders.map((o) => orderCard(o, showProvider))}</div>`
-      : showProvider
+      : requests.length ? '' : showProvider
         ? emptyState('Nog geen opdrachten.', '/aanbieder/profiel', 'Bekijk mijn aanbod')
         : emptyState('Nog niets besteld.', '/nieuw', 'Laat iets printen')}`;
   res.send(layout(req, { title: showProvider ? 'Opdrachten' : 'Bestellingen', body, active: isProvider && !showProvider ? 'account' : 'orders' }));
@@ -273,21 +291,45 @@ function nextStep(o, review) {
     paid: cust
       ? `${o.provider_name} bekijkt nu je bestand. Bij een ja is je print over ± ${o.provider_lead_days} werkdagen klaar, bij een nee krijg je je geld terug.`
       : 'Nieuwe opdracht. Controleer het bestand voordat je accepteert.',
-    printing: cust ? `${o.provider_name} is je print aan het maken.` : 'Klaar met printen? Meld het hier.',
+    printing: cust ? `${o.provider_name} is je print aan het maken.` : 'Klaar? Lever op: steun verwijderd, geen draadjes, klaar voor gebruik.',
     shipped: cust
       ? o.delivery === 'pickup' ? `Je print ligt klaar in ${o.provider_city}. Spreek via berichten af wanneer je hem ophaalt.` : 'Je print is onderweg.'
-      : `Na de ontvangstbevestiging van ${o.customer_name} krijg je ${money(o.payout_cents)}.`,
+      : `Na de bevestiging van ${o.customer_name} krijg je ${money(o.payout_cents)}. Zonder reactie gebeurt dat na ${AUTO_COMPLETE_DAYS} dagen vanzelf.`,
     completed: `Afgerond. ${money(o.payout_cents)} is aan je uitbetaald.`,
     cancelled: o.paid_at ? 'Geannuleerd. Het bedrag is teruggestort.' : 'Geannuleerd.',
   }[o.status];
 
+  const problemPhotos = !cust && o.status === 'printing' ? attachmentsOf({ orderId: o.id }, 'problem') : [];
+
   return html`<section class="card next-step">
     <p>${text}</p>
+    ${photoStrip(problemPhotos)}
     ${pay ? html`<a class="btn btn-accent btn-block" href="/betalen/${pay.reference}">Betalen · ${money(o.total_cents)}</a>` : ''}
     ${can.includes('accept') ? actionButton(o, 'accept', 'Accepteren') : ''}
     ${can.includes('decline') ? actionButton(o, 'decline', 'Afwijzen', '', 'Deze opdracht afwijzen? De klant krijgt het bedrag terug.') : ''}
-    ${can.includes('ship') ? actionButton(o, 'ship', o.delivery === 'pickup' ? 'Ligt klaar om op te halen' : 'Is verzonden') : ''}
-    ${can.includes('complete') ? actionButton(o, 'complete', 'Ik heb mijn print', 'btn-accent', `Hiermee krijgt ${o.provider_name} je betaling. Doorgaan?`) : ''}
+    ${can.includes('ship')
+      ? html`<form method="post" action="/bestellingen/${o.id}/actie" class="form">
+          <input type="hidden" name="actie" value="ship">
+          ${photoPicker('Foto van de print', 'De klant ziet wat er komt, en jij hebt bewijs als er iets misgaat.')}
+          <label>Bericht <span class="muted">(optioneel)</span>
+            <input name="toelichting" maxlength="1000" placeholder="${o.delivery === 'pickup' ? 'Bijv. vanavond na zessen ben ik thuis' : 'Bijv. de track & trace-code'}"></label>
+          <button class="btn btn-primary btn-block">${o.delivery === 'pickup' ? 'Ligt klaar om op te halen' : 'Is verzonden'}</button>
+        </form>`
+      : ''}
+    ${can.includes('complete') ? html`${photoStrip(attachmentsOf({ orderId: o.id }, 'delivery'))}${actionButton(o, 'complete', 'Ik heb mijn print en het klopt', 'btn-accent', `Hiermee krijgt ${o.provider_name} je betaling. Doorgaan?`)}` : ''}
+    ${can.includes('problem')
+      ? html`<details class="advanced">
+          <summary>Er klopt iets niet</summary>
+          <form method="post" action="/bestellingen/${o.id}/actie" class="form">
+            <input type="hidden" name="actie" value="problem">
+            <label>Wat is er aan de hand?
+              <textarea name="reden" rows="2" maxlength="500" required minlength="10" placeholder="Bijv. het gat is te klein, de as past er niet in."></textarea></label>
+            ${photoPicker('Foto\'s')}
+            <button class="btn btn-block">Meld het aan ${o.provider_name}</button>
+            <p class="hint">Je betaling blijft vaststaan tot het is opgelost.</p>
+          </form>
+        </details>`
+      : ''}
   </section>`;
 }
 
@@ -382,6 +424,7 @@ function orderPage(req, res, o, { reviewError = '', proposalError = '' } = {}) {
   const other = provider ? o.customer_name : o.provider_name;
   const s = o.scale_pct / 100;
   const canDownload = !provider || o.status !== 'cancelled';
+  const events = orderEvents(o.id);
 
   const body = html`
     ${pageHead(`${provider ? 'Opdracht' : 'Bestelling'} #${o.id}`, { back: `/bestellingen${provider ? '?rol=aanbieder' : '?rol=klant'}`, sub: `Geplaatst op ${dateShort(o.created_at)}` })}
@@ -391,9 +434,10 @@ function orderPage(req, res, o, { reviewError = '', proposalError = '' } = {}) {
     ${reviewSection(o, review, reviewError)}
 
     <section class="card">
-      <div class="row-between"><strong>${o.filename}</strong>${canDownload ? html`<a class="link" href="/bestellingen/${o.id}/bestand">${icon('download')} Download</a>` : ''}</div>
-      <div class="meta">${[o.size_x, o.size_y, o.size_z].map((d) => number(d * s)).join(' × ')} mm${provider ? ` · ${weight(o.weight_g)} · ${duration(o.print_minutes)} printen` : ''}</div>
-      ${specList([...specs({ material: o.material, color: o.color, quality: o.quality, infill: o.infill, scalePct: o.scale_pct, quantity: o.quantity, purpose: o.purpose }, !provider), ...(provider ? [['Printer', o.printer_name]] : [])])}
+      ${o.model_token ? html`<div class="row-between"><strong>${o.filename}</strong>${canDownload ? html`<a class="link" href="/bestellingen/${o.id}/bestand">${icon('download')} Download</a>` : ''}</div>` : ''}
+      ${o.size_x ? html`<div class="meta">${[o.size_x, o.size_y, o.size_z].map((d) => number(d * s)).join(' × ')} mm${provider && o.print_minutes ? ` · ${weight(o.weight_g)} · ${duration(o.print_minutes)} printen` : ''}</div>` : ''}
+      ${briefBlock({ purpose: '', brief: o.brief, text: o.note, photos: attachmentsOf({ orderId: o.id }, 'brief') })}
+      ${specList([...specs({ material: o.material, color: o.color, quality: o.quality, infill: o.infill, scalePct: o.scale_pct, quantity: o.quantity, purpose: o.purpose }, !provider || !!o.request_id), ...(provider && o.printer_name ? [['Printer', o.printer_name]] : [])])}
     </section>
 
     <section class="card">
@@ -408,13 +452,12 @@ function orderPage(req, res, o, { reviewError = '', proposalError = '' } = {}) {
             : ''}
       </div>
       ${o.address ? html`<p class="address"><strong>Bezorgadres</strong>\n${o.address}</p>` : ''}
-      ${o.note ? html`<p class="muted small">Opmerking: “${o.note}”</p>` : ''}
     </section>
 
     <section class="card">
       <dl class="price">
         ${provider
-          ? html`<div><dt>Materiaal</dt><dd>${money(o.material_cents)}</dd></div>
+          ? o.request_id ? '' : html`<div><dt>Materiaal</dt><dd>${money(o.material_cents)}</dd></div>
                  <div><dt>Printtijd</dt><dd>${money(o.machine_cents)}</dd></div>
                  <div><dt>Starttarief</dt><dd>${money(o.startup_cents)}</dd></div>`
           : o.shipping_cents ? html`<div><dt>Print</dt><dd>${money(o.total_cents - o.shipping_cents)}</dd></div>` : ''}
@@ -426,6 +469,11 @@ function orderPage(req, res, o, { reviewError = '', proposalError = '' } = {}) {
           : ''}
       </dl>
     </section>
+    ${events.length > 1
+      ? html`<details class="advanced"><summary>Verloop</summary>
+          <ol class="events">${events.map((e) => html`<li><span class="muted">${dateShort(e.created_at)}</span> ${e.body}</li>`)}</ol>
+        </details>`
+      : ''}
     ${cancelLink(o)}`;
   res.send(layout(req, { title: `${provider ? 'Opdracht' : 'Bestelling'} #${o.id}`, body, active: 'orders' }));
 }
@@ -439,7 +487,7 @@ router.get('/bestellingen/:id', (req, res, next) => {
 router.post('/bestellingen/:id/actie', (req, res) => {
   const id = Number(req.params.id);
   try {
-    performAction(req.user, id, String(req.body.actie));
+    performAction(req.user, id, String(req.body.actie), { photos: req.body.foto, note: req.body.toelichting, reason: req.body.reden });
   } catch (err) {
     if (!(err instanceof ValidationError)) throw err;
     flash(res, err.message, 'error');
@@ -488,7 +536,7 @@ router.post('/bestellingen/:id/voorstel/intrekken', proposalRoute((req, id) => {
 
 router.get('/bestellingen/:id/bestand', (req, res, next) => {
   const order = getOrderFor(req.user, Number(req.params.id));
-  if (!order || (order.role === 'provider' && order.status === 'cancelled')) return next();
+  if (!order || !order.model_token || (order.role === 'provider' && order.status === 'cancelled')) return next();
   res.set('Cache-Control', 'private, no-store');
   res.download(modelPath({ token: order.model_token, format: order.format }), order.filename);
 });

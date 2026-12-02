@@ -45,6 +45,13 @@ controles dat buitenstaanders niet bij andermans bestellingen, bestanden of gesp
   Wie het wel weet, kiest zelf materiaal, kwaliteit, stevigheid en schaal. De klant kiest ophalen of
   verzenden en ziet per aanbieder de prijs inclusief die keuze, standaard gesorteerd op afstand.
   Wie nog geen 3D-bestand heeft, krijgt op de uploadpagina een paar aanwijzingen.
+- **Aanvragen en offertes**: wie geen bestand heeft of eerst wil overleggen, beschrijft wat hij nodig
+  heeft. Eén tekstveld is genoeg; foto's, een belangrijke maat, belasting, afwerking, datum en budget
+  zijn optioneel. Aanbieders sturen een offerte met prijs, levertijd en toelichting; de klant kiest en
+  betaalt, en daarna loopt het als elke bestelling.
+- **Opleveren en afhandelen**: de aanbieder levert op met een foto van de print. De klant bevestigt de
+  ontvangst of meldt een probleem; dan gaat de bestelling terug naar de aanbieder en blijft de betaling
+  vaststaan. Reageert de klant 7 dagen niet, dan wordt de bestelling vanzelf afgerond.
 - **Materiaalvoorstel**: de aanbieder ziet waar de print voor is en kan vóór het accepteren een ander
   materiaal voorstellen, met uitleg en de nieuwe prijs. Er verandert pas iets als de klant akkoord is;
   een verschil wordt bijbetaald of teruggestort.
@@ -110,8 +117,8 @@ Dit hoort bij een eerste versie, maar moet geregeld zijn vóór echte gebruikers
 - **De schatting is niet gekalibreerd.** De constanten in `shared/estimate.js` zijn vuistregels en nog
   niet vergeleken met echte slicer-uitvoer. Het model wordt ook niet gecontroleerd op waterdichtheid.
 - **Geen e-mail**: geen bevestigingen, geen "wachtwoord vergeten", geen verificatie van e-mailadressen.
-- **Geen automatische afronding**: als de klant de ontvangst nooit bevestigt, blijft de betaling vaststaan.
-  Er is ook geen geschillenregeling of beheerpagina.
+- **Geen geschillenregeling of beheerpagina**: bij een probleem gaat de bestelling terug naar de
+  aanbieder, maar er is niemand die beslist als klant en aanbieder er niet uitkomen.
 - **Uploads worden niet opgeruimd**; bestanden zonder bestelling blijven staan.
 - **Juridisch**: algemene voorwaarden, privacyverklaring en btw zijn niet uitgewerkt.
 

@@ -38,11 +38,11 @@ export function markRead(conv, messageId) {
  * @param senderId gebruiker, of null voor een automatisch statusbericht
  * @param actorId wie de actie deed; die hoeft zijn eigen statusbericht niet als ongelezen te zien
  */
-export function addMessage(conversationId, senderId, body, { orderId = null, actorId = senderId } = {}) {
+export function addMessage(conversationId, senderId, body, { orderId = null, requestId = null, actorId = senderId } = {}) {
   return tx(() => {
     const id = run(
-      'INSERT INTO messages (conversation_id, sender_id, order_id, body) VALUES (?, ?, ?, ?)',
-      conversationId, senderId, orderId, body,
+      'INSERT INTO messages (conversation_id, sender_id, order_id, request_id, body) VALUES (?, ?, ?, ?, ?)',
+      conversationId, senderId, orderId, requestId, body,
     ).lastInsertRowid;
     run(`UPDATE conversations SET updated_at = datetime('now') WHERE id = ?`, conversationId);
     if (actorId) {
@@ -54,7 +54,7 @@ export function addMessage(conversationId, senderId, body, { orderId = null, act
 }
 
 export const messagesAfter = (conversationId, afterId = 0) =>
-  all('SELECT id, sender_id, order_id, body, created_at FROM messages WHERE conversation_id = ? AND id > ? ORDER BY id', conversationId, afterId);
+  all('SELECT id, sender_id, order_id, request_id, body, created_at FROM messages WHERE conversation_id = ? AND id > ? ORDER BY id', conversationId, afterId);
 
 const UNREAD = `
   (m.sender_id IS NULL OR m.sender_id != :uid) AND (

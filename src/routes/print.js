@@ -52,14 +52,11 @@ router.get('/nieuw', (req, res) => {
         <strong>Kies je 3D-bestand</strong>
         <span class="muted">STL of OBJ · max. ${config.maxUploadBytes / 1024 / 1024} MB</span>
       </label>
-      <details class="advanced nofile">
-        <summary>Nog geen 3D-bestand?</summary>
-        <ul class="facts">
-          <li>Zoek je onderdeel gratis op <a class="link" href="https://www.printables.com" rel="noopener">Printables</a> of <a class="link" href="https://www.thingiverse.com" rel="noopener">Thingiverse</a>.</li>
-          <li>Niets gevonden? <a class="link" href="/aanbieders">Vraag een aanbieder</a> of die het voor je kan tekenen.</li>
-          <li><button type="button" class="link" id="sample">Probeer het met een voorbeeldmodel</button></li>
-        </ul>
-      </details>
+      <a class="card choice-card" href="/aanvraag">
+        <div><strong>Geen 3D-bestand?</strong><p class="meta">Beschrijf wat je nodig hebt, met een foto. Aanbieders sturen je een prijs.</p></div>
+        ${icon('arrow')}
+      </a>
+      <p class="center small"><button type="button" class="link" id="sample">Probeer het met een voorbeeldmodel</button></p>
     </section>
 
     <div class="notice notice-error" id="error" role="alert" hidden></div>
@@ -128,6 +125,7 @@ router.get('/nieuw', (req, res) => {
         </div>
         <div id="offers" class="stack" aria-live="polite"></div>
       </section>
+      <p class="center small">Liever eerst overleggen? <a class="link" href="/aanvraag" data-request-link>Vraag offertes aan</a></p>
     </div>
     <script type="application/json" id="cfg">${json(cfg)}</script>`;
   res.send(layout(req, { title: 'Laat iets printen', body, active: 'print', scripts: ['/js/nieuw.js'] }));
@@ -226,7 +224,7 @@ function offersHtml(offers, tooLarge, options, delivery = '') {
       : delivery === 'pickup'
         ? `Niemand in ${material} waar je kunt ophalen. Kies "Verzenden" of een ander doel.`
         : `Er is nu niemand die in ${material} print. Kies een ander doel.`;
-    return html`<div class="empty"><p>${text}</p></div>`;
+    return html`<div class="empty"><p>${text}</p><a class="btn" href="/aanvraag" data-request-link>Vraag offertes aan</a></div>`;
   }
   return html`${offers.map((o) => html`
     <article class="card offer">

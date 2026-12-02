@@ -382,6 +382,29 @@ fieldset:disabled .pill { opacity: 0.4; cursor: default; }
 .offer-foot .btn { min-width: 108px; }
 .card > .offer-head + .address, .card > .offer-head + p { margin-top: 12px; }
 
+/* Foto's bij een opdracht: miniaturen op een rij, met een plusvak om toe te voegen. */
+.field-label { display: block; font-size: 14px; font-weight: 750; }
+.photos { display: grid; gap: 6px; }
+.photo-row { display: flex; flex-wrap: wrap; gap: 8px; }
+.photo, .photo-add { position: relative; display: block; width: 72px; height: 72px; border: var(--edge); border-radius: 14px; overflow: hidden; background: var(--paper); }
+.photo img { width: 100%; height: 100%; object-fit: cover; }
+.photo-add { display: grid; place-items: center; border-style: dashed; cursor: pointer; font: 800 28px/1 var(--display); }
+.photo-add:focus-within { outline: 3px solid var(--pine); outline-offset: 3px; }
+.photo-add.is-busy { opacity: 0.5; pointer-events: none; }
+.photo-remove { position: absolute; top: 2px; right: 2px; width: 24px; height: 24px; border: var(--edge); border-radius: 50%; background: var(--paper); color: var(--pine); font: 800 14px/1 var(--body); cursor: pointer; padding: 0; }
+[data-photo-error]:empty { display: none; }
+[data-photo-error] { color: var(--danger); }
+.brief-text { margin: 10px 0; }
+.brief-facts { margin-top: 12px; }
+.card > .photo-row { margin: 10px 0; }
+.events { list-style: none; padding: 0; display: grid; gap: 6px; font-size: 14px; }
+.choice-card { display: flex !important; align-items: center; justify-content: space-between; gap: 12px; margin-top: 18px; background: var(--sun-soft); }
+.choice-card strong { font: 800 18px/1.2 var(--display); }
+.hero-link { justify-self: center; color: var(--cream); font-weight: 700; font-size: 15px; text-decoration: underline; text-decoration-color: var(--pink); text-decoration-thickness: 2px; text-underline-offset: 4px; }
+.pills-tight { gap: 6px; }
+.pills-tight .pill-plain > span { padding: 13px 4px; }
+.next-step .advanced { background: var(--paper); }
+
 /* Advies bij het gekozen doel, en het inklapbare blok voor wie zelf wil kiezen. */
 .advice { padding: 12px 16px; border-radius: 16px; border: 1.5px dashed var(--pine); background: var(--sun-soft); font-size: 15px; font-weight: 600; }
 .advanced { border: var(--edge); border-radius: 18px; background: var(--paper); }
@@ -477,6 +500,7 @@ body.immersive { padding-bottom: 0; }
   .hero > * { grid-column: 1; }
   .hero h1 { font-size: 52px; }
   .hero .btn-block { width: auto; justify-self: start; }
+  .hero-link { justify-self: start; }
   .hero .trust { padding-bottom: 36px; }
   .hero-art { grid-column: 2; grid-row: 1 / span 5; align-self: end; width: 100%; max-width: none; margin-top: 0; }
   .lead { font-size: 19px; }

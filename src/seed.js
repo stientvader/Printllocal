@@ -6,6 +6,7 @@ import { get, run, uploadDir } from './db.js';
 import { hashPassword } from './services/auth.js';
 import { createOrder, payOrder, performAction, addReview } from './services/orders.js';
 import { ensureConversation, addMessage } from './services/chat.js';
+import { createRequest, submitOffer } from './services/requests.js';
 import { analyzeMesh } from '../shared/mesh.js';
 import { sampleStl } from './sample.js';
 
@@ -197,6 +198,19 @@ export async function seed() {
   addMessage(conversation, users.Mila.id, 'Top, dank je! Dan kom ik hem donderdag na het werk ophalen.');
 
   order('Koen', 'Sanne', 'wandhaak-fiets.stl', { schaal: 180, aantal: 2, vulling: 15, doel: 'binnen' }, { delivery: 'shipping', note: 'Graag in het zwart, hij komt in de schuur te hangen en moet een fiets van 18 kilo dragen.' });
+
+  // Open aanvragen: één met offertes voor de demo-klant, één nieuwe voor de demo-aanbieder.
+  const asProvider = (name) => ({ ...users[name], provider_id: providers[name] });
+  const knob = createRequest(users.Mila, {
+    omschrijving: 'Het draaiknopje van mijn vaatwasser is afgebroken.\nHet is ongeveer 3 cm breed en klikt op een asje van 6 mm. Ik heb geen tekening.',
+    plaats: 'Utrecht', levering: 'pickup', doel: 'stevig', past: 'asje van 6 mm',
+  });
+  submitOffer(asProvider('Sanne'), knob, { prijs: '18,50', levertijd: '3', materiaal: 'PETG', kleur: 'wit', bericht: 'Ik teken het knopje na van een foto met een liniaal erbij en print het in PETG. Past het niet, dan maak ik het opnieuw.' });
+  submitOffer(asProvider('Noor'), knob, { prijs: '24,00', levertijd: '4', materiaal: 'PETG', kleur: 'wit', bericht: 'Tekenen en printen inbegrepen. Stuur me de maten van het asje, dan maak ik eerst een pasmodel.' });
+  createRequest(users.Ruben, {
+    omschrijving: 'Houder voor een regenmeter aan het tuinhek.\nDe spijlen van het hek zijn 2 cm dik.',
+    plaats: 'Zeist', levering: 'pickup', doel: 'buiten', past: 'spijl van 2 cm', budget: '20',
+  });
 
   return true;
 }

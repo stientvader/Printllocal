@@ -231,6 +231,18 @@ try {
   citySelect.addEventListener('change', () => localStorage.setItem('plaats', citySelect.value));
 } catch {} // opslag geblokkeerd: dan onthouden we de plaats niet
 
+// "Vraag offertes aan" neemt het geüploade model mee naar de aanvraag.
+document.addEventListener('click', async (e) => {
+  const link = e.target.closest('[data-request-link]');
+  if (!link || !state.file) return;
+  e.preventDefault();
+  try {
+    location.href = `/aanvraag?model=${await uploadedToken()}`;
+  } catch {
+    location.href = '/aanvraag';
+  }
+});
+
 offers.addEventListener('click', async (e) => {
   const button = e.target.closest('[data-choose]');
   if (!button) return;

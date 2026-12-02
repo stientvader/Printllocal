@@ -18,23 +18,62 @@ window.addEventListener('pageshow', (e) => {
 // Aanbiederslijst: plaats kiezen ververst de lijst meteen.
 document.querySelector('form[action="/aanbieders"] select')?.addEventListener('change', (e) => e.target.form.submit());
 
-// Afrekenen: adresveld en totaalprijs volgen de gekozen levering.
-const checkout = document.getElementById('checkout');
-if (checkout) {
+// Adresveld alleen bij verzenden; bij afrekenen volgt ook de totaalprijs de gekozen levering.
+const address = document.getElementById('address-field');
+if (address) {
+  const form = address.closest('form');
+  const price = document.getElementById('price');
   const eur = new Intl.NumberFormat('nl-NL', { style: 'currency', currency: 'EUR' });
-  const printCents = Number(document.getElementById('price').dataset.print);
-  const address = document.getElementById('address-field');
 
   const update = () => {
-    const chosen = checkout.querySelector('input[name="levering"]:checked');
+    const chosen = form.querySelector('input[name="levering"]:checked');
     const fee = Number(chosen?.dataset.fee || 0);
     const shipping = chosen?.value === 'shipping';
     address.hidden = !shipping;
     address.querySelector('textarea').required = shipping;
+    if (!price) return;
     document.getElementById('price-delivery').textContent = shipping ? 'Verzenden' : 'Ophalen';
     document.getElementById('price-shipping').textContent = fee ? eur.format(fee / 100) : 'gratis';
-    document.getElementById('price-total').textContent = eur.format((printCents + fee) / 100);
+    document.getElementById('price-total').textContent = eur.format((Number(price.dataset.print) + fee) / 100);
   };
-  checkout.addEventListener('change', update);
+  form.addEventListener('change', update);
   update();
+}
+
+// Foto's: meteen uploaden en als miniatuur tonen; het formulier stuurt alleen de sleutels mee.
+for (const box of document.querySelectorAll('[data-photos]')) {
+  const list = box.querySelector('[data-photo-list]');
+  const add = list.querySelector('.photo-add');
+  const input = add.querySelector('input');
+  const error = box.querySelector('[data-photo-error]');
+  const MAX = 4;
+
+  input.addEventListener('change', async () => {
+    error.textContent = '';
+    for (const file of [...input.files]) {
+      if (list.querySelectorAll('.photo').length >= MAX) {
+        error.textContent = `Maximaal ${MAX} foto's.`;
+        break;
+      }
+      add.classList.add('is-busy');
+      try {
+        const res = await fetch('/api/bijlagen', { method: 'POST', headers: { 'Content-Type': 'application/octet-stream' }, body: file });
+        const out = await res.json();
+        if (!res.ok) throw new Error(out.error);
+        const item = document.createElement('span');
+        item.className = 'photo';
+        const img = Object.assign(document.createElement('img'), { src: `/bijlagen/${out.token}`, alt: 'Foto' });
+        const hidden = Object.assign(document.createElement('input'), { type: 'hidden', name: 'foto', value: out.token });
+        const remove = Object.assign(document.createElement('button'), { type: 'button', className: 'photo-remove', textContent: '×' });
+        remove.setAttribute('aria-label', 'Foto verwijderen');
+        remove.addEventListener('click', () => item.remove());
+        item.append(img, hidden, remove);
+        list.insertBefore(item, add);
+      } catch (err) {
+        error.textContent = err.message || 'Uploaden is mislukt. Probeer het opnieuw.';
+      }
+      add.classList.remove('is-busy');
+    }
+    input.value = '';
+  });
 }

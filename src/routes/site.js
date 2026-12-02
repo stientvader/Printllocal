@@ -19,13 +19,14 @@ router.get('/', (req, res) => {
       <h1>Laat het printen bij de <em>buren</em></h1>
       <p class="lead">Upload je 3D-model en zie direct wat het kost.</p>
       <a class="btn btn-accent btn-large btn-block" href="/nieuw">${icon('upload')} Upload je model</a>
+      <a class="hero-link" href="/aanvraag">Geen 3D-bestand? Beschrijf wat je nodig hebt</a>
       <img class="hero-art" src="/img/hero.svg" alt="" width="400" height="360">
     </section>
 
     <section>
       <h2>Zo werkt het</h2>
       <ol class="steps">
-        <li><img class="step-art" src="/img/step-upload.svg" alt="" width="72" height="72"><div><strong>1. Upload</strong><p>Je ziet meteen een prijs.</p></div></li>
+        <li><img class="step-art" src="/img/step-upload.svg" alt="" width="72" height="72"><div><strong>1. Upload of beschrijf</strong><p>Met een bestand zie je meteen een prijs.</p></div></li>
         <li><img class="step-art" src="/img/step-kies.svg" alt="" width="72" height="72"><div><strong>2. Kies</strong><p>Een printer bij jou in de buurt.</p></div></li>
         <li><img class="step-art" src="/img/step-ontvang.svg" alt="" width="72" height="72"><div><strong>3. Ontvang</strong><p>Pas daarna krijgt de aanbieder je geld.</p></div></li>
       </ol>

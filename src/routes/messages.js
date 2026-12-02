@@ -42,6 +42,7 @@ const present = (m, userId) => ({
   time: timeShort(m.created_at),
   day: dateShort(m.created_at),
   orderId: m.order_id,
+  requestId: m.request_id,
 });
 
 function fetchAndRead(conv, userId, afterId) {
@@ -52,7 +53,7 @@ function fetchAndRead(conv, userId, afterId) {
 
 export function bubble(m) {
   if (m.kind === 'system') {
-    return html`<li class="msg msg-system" data-id="${m.id}">${m.orderId ? html`<a href="/bestellingen/${m.orderId}">${m.body}</a>` : m.body}</li>`;
+    return html`<li class="msg msg-system" data-id="${m.id}">${m.orderId ? html`<a href="/bestellingen/${m.orderId}">${m.body}</a>` : m.requestId ? html`<a href="/aanvragen/${m.requestId}">${m.body}</a>` : m.body}</li>`;
   }
   return html`<li class="msg msg-${m.kind}" data-id="${m.id}"><p>${m.body}</p><time>${m.time}</time></li>`;
 }

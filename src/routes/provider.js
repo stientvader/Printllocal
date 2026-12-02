@@ -8,6 +8,7 @@ import { flash } from '../flash.js';
 import { isCity } from '../cities.js';
 import { getProvider, printersOf, materialsOf } from '../services/providers.js';
 import { ordersAsProvider } from '../services/orders.js';
+import { openRequestsFor } from '../services/requests.js';
 import { splitColors, ValidationError } from '../services/quotes.js';
 import { MATERIALS, TECH_LABELS } from '../../shared/estimate.js';
 
@@ -72,6 +73,7 @@ router.get('/aanbieder', (req, res) => {
   const p = getProvider(req.user.provider_id);
   const orders = ordersAsProvider(p.id);
   const todo = orders.filter((o) => o.status === 'paid' || o.status === 'printing');
+  const openRequests = openRequestsFor(p).filter((r) => !r.myOffer).length;
   const sum = (statuses) => orders.filter((o) => statuses.includes(o.status)).reduce((t, o) => t + o.payout_cents, 0);
   const missing = [p.printer_count ? '' : 'een printer', p.material_keys ? '' : 'een materiaal'].filter(Boolean);
 
@@ -109,6 +111,7 @@ router.get('/aanbieder', (req, res) => {
     </section>
 
     <ul class="list card nav-list">
+      <li><a href="/aanvragen">${icon('bolt')} Aanvragen${openRequests ? html` <span class="badge-count">${openRequests}</span>` : ''}</a></li>
       <li><a href="/aanbieder/profiel">${icon('printer')} Mijn aanbod</a></li>
       <li><a href="/aanbieders/${p.id}">${icon('user')} Mijn openbare profiel</a></li>
     </ul>`;

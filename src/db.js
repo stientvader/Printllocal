@@ -80,7 +80,9 @@ CREATE TABLE IF NOT EXISTS models (
 
 CREATE TABLE IF NOT EXISTS orders (
   id INTEGER PRIMARY KEY,
-  model_id INTEGER NOT NULL REFERENCES models(id),
+  model_id INTEGER REFERENCES models(id),            -- leeg bij een aanvraag zonder bestand
+  request_id INTEGER,                                -- gezet als de bestelling uit een aanvraag komt
+  brief TEXT NOT NULL DEFAULT '{}',                   -- extra uitleg van de klant (JSON)
   customer_id INTEGER NOT NULL REFERENCES users(id),
   provider_id INTEGER NOT NULL REFERENCES providers(id),
   printer_name TEXT NOT NULL DEFAULT '',
@@ -128,6 +130,51 @@ CREATE TABLE IF NOT EXISTS payments (
   paid_at TEXT
 );
 
+-- Open aanvraag: de klant beschrijft wat hij nodig heeft, aanbieders sturen een offerte.
+CREATE TABLE IF NOT EXISTS requests (
+  id INTEGER PRIMARY KEY,
+  customer_id INTEGER NOT NULL REFERENCES users(id),
+  title TEXT NOT NULL,
+  description TEXT NOT NULL,
+  purpose TEXT NOT NULL DEFAULT '',
+  brief TEXT NOT NULL DEFAULT '{}',
+  model_id INTEGER REFERENCES models(id),
+  quantity INTEGER NOT NULL DEFAULT 1,
+  city TEXT NOT NULL DEFAULT '',
+  delivery TEXT NOT NULL DEFAULT 'pickup' CHECK (delivery IN ('pickup', 'shipping')),
+  address TEXT NOT NULL DEFAULT '',
+  budget_cents INTEGER,
+  status TEXT NOT NULL DEFAULT 'open' CHECK (status IN ('open', 'accepted', 'closed')),
+  created_at TEXT NOT NULL DEFAULT (datetime('now'))
+);
+
+CREATE TABLE IF NOT EXISTS offers (
+  id INTEGER PRIMARY KEY,
+  request_id INTEGER NOT NULL REFERENCES requests(id),
+  provider_id INTEGER NOT NULL REFERENCES providers(id),
+  price_cents INTEGER NOT NULL,
+  lead_days INTEGER NOT NULL,
+  material TEXT NOT NULL,
+  color TEXT NOT NULL DEFAULT '',
+  message TEXT NOT NULL,
+  status TEXT NOT NULL DEFAULT 'open' CHECK (status IN ('open', 'accepted', 'declined', 'withdrawn')),
+  created_at TEXT NOT NULL DEFAULT (datetime('now')),
+  UNIQUE (request_id, provider_id)
+);
+
+-- Foto's bij een aanvraag, bestelling, oplevering of probleemmelding.
+CREATE TABLE IF NOT EXISTS attachments (
+  id INTEGER PRIMARY KEY,
+  token TEXT NOT NULL UNIQUE,
+  user_id INTEGER NOT NULL REFERENCES users(id),
+  order_id INTEGER,
+  request_id INTEGER,
+  kind TEXT NOT NULL DEFAULT 'brief' CHECK (kind IN ('brief', 'delivery', 'problem')),
+  mime TEXT NOT NULL,
+  size_bytes INTEGER NOT NULL,
+  created_at TEXT NOT NULL DEFAULT (datetime('now'))
+);
+
 -- Voorstel van de aanbieder om een bestelling in een ander materiaal te printen.
 CREATE TABLE IF NOT EXISTS proposals (
   id INTEGER PRIMARY KEY,
@@ -164,6 +211,7 @@ CREATE TABLE IF NOT EXISTS messages (
   conversation_id INTEGER NOT NULL REFERENCES conversations(id) ON DELETE CASCADE,
   sender_id INTEGER REFERENCES users(id),   -- NULL = automatisch statusbericht
   order_id INTEGER REFERENCES orders(id),
+  request_id INTEGER,
   body TEXT NOT NULL,
   created_at TEXT NOT NULL DEFAULT (datetime('now'))
 );
@@ -187,6 +235,26 @@ function addColumn(table, column, definition) {
   if (!exists) db.exec(`ALTER TABLE ${table} ADD COLUMN ${column} ${definition}`);
 }
 addColumn('orders', 'purpose', "TEXT NOT NULL DEFAULT ''");
+addColumn('orders', 'request_id', 'INTEGER');
+addColumn('orders', 'brief', "TEXT NOT NULL DEFAULT '{}'");
+addColumn('messages', 'request_id', 'INTEGER');
+
+// Een bestelling uit een aanvraag kan zonder 3D-bestand zijn. In oudere databases is
+// orders.model_id nog verplicht; SQLite kan dat alleen aanpassen door de tabel opnieuw op te bouwen.
+if (db.prepare('PRAGMA table_info(orders)').all().find((c) => c.name === 'model_id').notnull) {
+  const ddl = db.prepare(`SELECT sql FROM sqlite_master WHERE type = 'table' AND name = 'orders'`).get().sql;
+  db.exec('PRAGMA foreign_keys = OFF; BEGIN;');
+  try {
+    db.exec(ddl.replace(/CREATE TABLE "?orders"?/, 'CREATE TABLE orders_new').replace('model_id INTEGER NOT NULL', 'model_id INTEGER'));
+    db.exec('INSERT INTO orders_new SELECT * FROM orders; DROP TABLE orders; ALTER TABLE orders_new RENAME TO orders;');
+    db.exec('CREATE INDEX orders_customer ON orders (customer_id); CREATE INDEX orders_provider ON orders (provider_id); COMMIT;');
+  } catch (err) {
+    db.exec('ROLLBACK');
+    throw err;
+  } finally {
+    db.exec('PRAGMA foreign_keys = ON;');
+  }
+}
 addColumn('payments', 'proposal_id', 'INTEGER');
 
 const statements = new Map();

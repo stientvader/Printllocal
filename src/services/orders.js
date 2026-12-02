@@ -8,14 +8,17 @@ import {
   refundPaymentByReference, refundPart,
 } from './payments.js';
 import { MATERIALS } from '../../shared/estimate.js';
+import { parseBrief, tokensFrom, linkAttachments } from './briefs.js';
+import { settleRequest } from './requests.js';
 
 const ORDER_SQL = `
-  SELECT o.*, m.filename, m.format, m.size_x, m.size_y, m.size_z, m.token AS model_token,
+  SELECT o.*, COALESCE(m.filename, rq.title) AS filename, m.format, m.size_x, m.size_y, m.size_z, m.token AS model_token,
          p.display_name AS provider_name, p.city AS provider_city, p.user_id AS provider_user_id,
          p.lead_time_days AS provider_lead_days, c.name AS customer_name,
          EXISTS (SELECT 1 FROM proposals pr WHERE pr.order_id = o.id AND pr.status = 'open') AS has_proposal
     FROM orders o
-    JOIN models m ON m.id = o.model_id
+    LEFT JOIN models m ON m.id = o.model_id
+    LEFT JOIN requests rq ON rq.id = o.request_id
     JOIN providers p ON p.id = o.provider_id
     JOIN users c ON c.id = o.customer_id`;
 
@@ -63,7 +66,7 @@ export const ordersAsProvider = (providerId) =>
  * Maakt de bestelling aan. De prijs wordt hier opnieuw berekend uit de meting
  * die de server zelf van het bestand heeft gedaan; niets uit de browser telt mee.
  */
-export function createOrder(user, { token, providerId, options, color, delivery, address, note }) {
+export function createOrder(user, { token, providerId, options, color, delivery, address, note, details = {}, photos = [] }) {
   const model = get('SELECT * FROM models WHERE token = ?', String(token));
   if (!model) throw new ValidationError('Dit model is niet (meer) beschikbaar. Upload het opnieuw.');
 
@@ -81,6 +84,7 @@ export function createOrder(user, { token, providerId, options, color, delivery,
   address = delivery === 'shipping' ? String(address || '').trim().slice(0, 300) : '';
   if (delivery === 'shipping' && address.length < 10) throw new ValidationError('Vul een volledig verzendadres in.');
 
+  const brief = parseBrief(details);
   const shippingCents = delivery === 'shipping' ? offer.shippingFeeCents : 0;
   const totalCents = offer.printCents + shippingCents;
   const feeCents = Math.round((offer.printCents * config.platformFeePct) / 100);
@@ -88,15 +92,16 @@ export function createOrder(user, { token, providerId, options, color, delivery,
   return tx(() => {
     const id = run(
       `INSERT INTO orders (model_id, customer_id, provider_id, printer_name, material, color, quality, infill, scale_pct,
-                           quantity, purpose, weight_g, print_minutes, material_cents, machine_cents, startup_cents, shipping_cents,
+                           quantity, purpose, brief, weight_g, print_minutes, material_cents, machine_cents, startup_cents, shipping_cents,
                            total_cents, fee_cents, payout_cents, delivery, address, note)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       model.id, user.id, offer.providerId, offer.printerName, options.material, color, options.quality, options.infill,
-      options.scalePct, options.quantity, options.purpose || '', quote.totalWeightG, quote.totalMinutes, offer.materialCents, offer.machineCents,
+      options.scalePct, options.quantity, options.purpose || '', JSON.stringify(brief), quote.totalWeightG, quote.totalMinutes, offer.materialCents, offer.machineCents,
       offer.startupCents, shippingCents, totalCents, feeCents, totalCents - feeCents, delivery, address,
       String(note || '').trim().slice(0, 1000),
     ).lastInsertRowid;
     run('UPDATE models SET user_id = ? WHERE id = ? AND user_id IS NULL', user.id, model.id);
+    linkAttachments(user.id, tokensFrom(photos), { orderId: id });
     const payment = createPayment({ id, total_cents: totalCents });
     return { id, ...payment };
   });
@@ -125,7 +130,11 @@ export function payOrder(reference, method) {
       if (paid) {
         const order = get(`${ORDER_SQL} WHERE o.id = ?`, payment.order_id);
         notify(order, order.customer_id, `Bestelling #${order.id} betaald · ${money(order.total_cents)}`);
-        if (order.note) addMessage(ensureConversation(order.customer_id, order.provider_id), order.customer_id, order.note, { orderId: order.id });
+        if (order.request_id) {
+          // Uit een aanvraag: de aanbieder heeft met zijn offerte al ja gezegd, dus het printen kan beginnen.
+          run(`UPDATE orders SET status = 'printing', accepted_at = datetime('now') WHERE id = ?`, order.id);
+          settleRequest(order);
+        } else if (order.note) addMessage(ensureConversation(order.customer_id, order.provider_id), order.customer_id, order.note, { orderId: order.id });
       } else {
         // Betaald voor een bestelling die intussen is geannuleerd: meteen terugstorten.
         refundPayment(payment.order_id);
@@ -160,18 +169,31 @@ const ACTIONS = {
     role: 'customer', from: ['shipped'], to: 'completed', stamp: 'completed_at',
     text: (o) => `Bestelling #${o.id} ontvangen`,
   },
+  // De klant is niet tevreden: de bestelling gaat terug naar de aanbieder en de betaling blijft vaststaan.
+  problem: {
+    role: 'customer', from: ['shipped'], to: 'printing', stamp: 'accepted_at',
+    text: (o, extra) => `Probleem gemeld bij bestelling #${o.id}: “${extra.reason}”`,
+  },
 };
+
+/** Na zoveel dagen zonder reactie van de klant geldt de bestelling als ontvangen. */
+export const AUTO_COMPLETE_DAYS = 7;
 
 /** Welke acties mag deze gebruiker nu op de bestelling doen? */
 export const allowedActions = (order) =>
   Object.keys(ACTIONS).filter((name) => ACTIONS[name].role === order.role && ACTIONS[name].from.includes(order.status));
 
-export function performAction(user, orderId, name) {
+/** @param extra bij 'ship': { photos, note }; bij 'problem': { reason, photos } */
+export function performAction(user, orderId, name, extra = {}) {
   return tx(() => {
     const order = getOrderFor(user, orderId);
     const action = ACTIONS[name];
     if (!order || !action) throw new ValidationError('Bestelling niet gevonden.');
     if (!allowedActions(order).includes(name)) throw new ValidationError('Deze actie kan nu niet (meer).');
+    if (name === 'problem') {
+      extra.reason = String(extra.reason ?? '').trim().slice(0, 500);
+      if (extra.reason.length < 10) throw new ValidationError('Beschrijf kort wat er niet klopt.');
+    }
 
     // De statuscontrole in de WHERE voorkomt dat twee gelijktijdige acties elkaar overschrijven.
     const changed = run(
@@ -184,7 +206,15 @@ export function performAction(user, orderId, name) {
     run(`UPDATE proposals SET status = 'withdrawn' WHERE order_id = ? AND status = 'open'`, order.id);
     cancelOpenPayments(order.id);
     if (action.refund) refundPayment(order.id);
-    if (order.paid_at) notify(order, user.id, action.text(order));
+    if (name === 'problem') run('UPDATE orders SET shipped_at = NULL WHERE id = ?', order.id);
+    if (name === 'ship' || name === 'problem') {
+      linkAttachments(user.id, tokensFrom(extra.photos), { orderId: order.id, kind: name === 'ship' ? 'delivery' : 'problem' });
+    }
+    if (order.paid_at) {
+      notify(order, user.id, action.text(order, extra));
+      const note = name === 'ship' ? String(extra.note ?? '').trim().slice(0, 1000) : '';
+      if (note) addMessage(ensureConversation(order.customer_id, order.provider_id), user.id, note, { orderId: order.id });
+    }
     return order;
   });
 }
@@ -314,3 +344,23 @@ export function withdrawProposal(user, orderId) {
     notify(order, user.id, `Voorstel voor ${label(proposal.material, proposal.color)} ingetrokken`);
   });
 }
+
+/**
+ * Rondt verzonden bestellingen af waar de klant te lang niet op reageert, zodat
+ * de aanbieder niet eeuwig op zijn geld wacht. Draait bij de start en daarna elk uur.
+ */
+export function autoComplete() {
+  const due = all(
+    `${ORDER_SQL} WHERE o.status = 'shipped' AND o.shipped_at <= datetime('now', ?)`,
+    `-${AUTO_COMPLETE_DAYS} days`,
+  );
+  for (const order of due) {
+    const done = run(`UPDATE orders SET status = 'completed', completed_at = datetime('now') WHERE id = ? AND status = 'shipped'`, order.id).changes;
+    if (done) notify(order, null, `Bestelling #${order.id} automatisch afgerond na ${AUTO_COMPLETE_DAYS} dagen`);
+  }
+  return due.length;
+}
+
+/** Het verloop van een bestelling: de automatische berichten, oudste eerst. */
+export const orderEvents = (orderId) =>
+  all('SELECT body, created_at FROM messages WHERE order_id = ? AND sender_id IS NULL ORDER BY id', orderId);
