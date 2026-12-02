@@ -382,11 +382,26 @@ fieldset:disabled .pill { opacity: 0.4; cursor: default; }
 .tag-top { background: var(--pine); color: var(--cream); }
 .card > .offer-head + .facts { margin-top: 12px; padding-top: 12px; border-top: 1.5px solid var(--line); }
 
+/* Advies bij het gekozen doel, en het inklapbare blok voor wie zelf wil kiezen. */
+.advice { padding: 12px 16px; border-radius: 16px; border: 1.5px dashed var(--pine); background: var(--sun-soft); font-size: 15px; font-weight: 600; }
+.advanced { border: var(--edge); border-radius: 18px; background: var(--paper); }
+.advanced > summary { list-style: none; cursor: pointer; padding: 14px 16px; font-weight: 750; font-size: 15px; display: flex; justify-content: space-between; gap: 12px; align-items: center; }
+.advanced > summary::-webkit-details-marker { display: none; }
+.advanced > summary::after { content: "+"; font: 800 22px/1 var(--display); }
+.advanced[open] > summary::after { content: "–"; }
+.advanced[open] > summary { border-bottom: 1.5px solid var(--line); }
+.advanced > :not(summary) { padding: 16px; }
+
 /* ---------------------------------------------------------------- bestelling */
 
 .order-card { display: grid !important; gap: 6px; }
 .next-step { display: grid; gap: 12px; background: var(--pink-soft); }
 .next-step p { font-weight: 650; }
+.proposal { display: grid; gap: 12px; background: var(--sun-soft); }
+.proposal-swap { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; font-size: 17px; }
+.proposal-swap span { text-decoration: line-through; color: var(--muted); }
+.proposal-swap strong { padding: 2px 12px; border-radius: 999px; border: 1.5px solid var(--pine); background: var(--pink); }
+.quote { font-style: italic; }
 
 /* Voortgang als een print die laag voor laag groeit: de eerste stap ligt onderop. */
 .timeline { list-style: none; padding: 0; display: flex; flex-direction: column-reverse; gap: 5px; }

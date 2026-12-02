@@ -40,8 +40,13 @@ controles dat buitenstaanders niet bij andermans bestellingen, bestanden of gesp
 
 - **Aanbieders**: profiel met printers (techniek en bouwvolume), materialen (prijs per kg, kleuren),
   uurtarief, starttarief, levertijd, ophalen/verzenden en een aan/uit-schakelaar voor beschikbaarheid.
-- **Klanten**: upload met 3D-voorbeeld, keuze voor materiaal, kwaliteit, vulling, schaal en aantal;
-  aanbieders sorteren op prijs, afstand of beoordeling.
+- **Klanten**: upload met 3D-voorbeeld. De klant hoeft niets van 3D-printen te weten: hij kiest waar het
+  voor is ("voor buiten", "moet tegen een stootje kunnen") en krijgt een materiaaladvies in gewone taal.
+  Wie het wel weet, kiest zelf materiaal, kwaliteit, vulling en schaal. Aanbieders sorteren op prijs,
+  afstand of beoordeling.
+- **Materiaalvoorstel**: de aanbieder ziet waar de print voor is en kan vóór het accepteren een ander
+  materiaal voorstellen, met uitleg en de nieuwe prijs. Er verandert pas iets als de klant akkoord is;
+  een verschil wordt bijbetaald of teruggestort.
 - **Bestellen**: afrekenen, (demo)betaling, statusverloop met acties voor beide kanten, download van het
   bestand voor de aanbieder.
 - **Berichten**: één gesprek per klant en aanbieder; statuswijzigingen verschijnen er automatisch in.
@@ -69,6 +74,8 @@ controles dat buitenstaanders niet bij andermans bestellingen, bestanden of gesp
    maal de dichtheid van het materiaal, en het materiaalvolume gedeeld door een gemiddelde printsnelheid.
 3. Per aanbieder: `gewicht × prijs per kg + printtijd × uurtarief + starttarief`. Alleen aanbieders
    die het materiaal hebben én een printer waar het model in past, worden getoond.
+
+De doelen en het materiaal dat erbij hoort staan in `PURPOSES` in `shared/estimate.js`.
 
 Het platform houdt 10% commissie in op de printprijs (`platformFeePct` in `src/config.js`).
 

@@ -1,5 +1,5 @@
 import { all } from '../db.js';
-import { estimate, price, fits, MATERIALS, QUALITIES, INFILLS, LIMITS } from '../../shared/estimate.js';
+import { estimate, price, fits, matchingPurpose, MATERIALS, QUALITIES, INFILLS, LIMITS } from '../../shared/estimate.js';
 import { distanceKm } from '../cities.js';
 
 /** Fout met een melding die we zo aan de gebruiker mogen tonen. */
@@ -23,11 +23,13 @@ export function parseOptions(src) {
   if (!INFILLS.some((i) => i.value === infill)) throw new ValidationError('Kies een vulling.');
   if (scalePct === null) throw new ValidationError(`Schaal moet tussen ${LIMITS.scaleMin}% en ${LIMITS.scaleMax}% liggen.`);
   if (quantity === null) throw new ValidationError(`Aantal moet tussen 1 en ${LIMITS.quantityMax} liggen.`);
-  return { material, quality, infill, scalePct, quantity };
+  // Het doel telt alleen als de instellingen er nog bij passen; anders zijn het eigen instellingen.
+  const purpose = matchingPurpose({ material, quality, infill }, String(src.doel ?? '')) === String(src.doel ?? '') ? String(src.doel ?? '') : '';
+  return { material, quality, infill, scalePct, quantity, purpose };
 }
 
 export const optionsQuery = (o) =>
-  new URLSearchParams({ materiaal: o.material, kwaliteit: o.quality, vulling: o.infill, schaal: o.scalePct, aantal: o.quantity });
+  new URLSearchParams({ materiaal: o.material, kwaliteit: o.quality, vulling: o.infill, schaal: o.scalePct, aantal: o.quantity, ...(o.purpose ? { doel: o.purpose } : {}) });
 
 export const modelMetrics = (model) => ({
   volume: model.volume_mm3,
@@ -54,20 +56,19 @@ const OFFER_SQL = `
          (SELECT COUNT(*) FROM reviews r WHERE r.provider_id = p.id) AS review_count,
          (SELECT COUNT(*) FROM orders o WHERE o.provider_id = p.id AND o.status IN ('paid', 'printing')) AS queue
     FROM providers p
-    JOIN provider_materials pm ON pm.provider_id = p.id AND pm.material = ?
-   WHERE p.available = 1`;
+    JOIN provider_materials pm ON pm.provider_id = p.id AND pm.material = ?`;
 
 /**
  * Alle aanbieders die dit model met deze opties kunnen printen, elk met hun prijs.
  * Dezelfde functie levert de lijst voor de klant én de controle bij het bestellen
  * (met providerId), zodat getoonde en afgerekende prijs nooit uiteen kunnen lopen.
  */
-export function getOffers(metrics, options, { city = '', sort = 'prijs', providerId = null } = {}) {
+export function getOffers(metrics, options, { city = '', sort = 'prijs', providerId = null, includePaused = false } = {}) {
   const est = estimate(metrics, options);
   const tech = MATERIALS[options.material].tech;
   const totalMinutes = est.minutes * options.quantity;
 
-  let rows = all(OFFER_SQL, options.material);
+  let rows = all(OFFER_SQL, options.material).filter((p) => p.available || includePaused);
   if (providerId !== null) rows = rows.filter((p) => p.id === providerId);
 
   const offers = [];

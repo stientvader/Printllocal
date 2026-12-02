@@ -2,7 +2,7 @@
 // ondertussen het bestand op de achtergrond uploaden.
 
 import { analyzeMesh, MeshError } from '/shared/mesh.js';
-import { MATERIALS } from '/shared/estimate.js';
+import { MATERIALS, QUALITIES, INFILLS, PURPOSES, matchingPurpose } from '/shared/estimate.js';
 import { createViewer } from '/js/viewer.js';
 
 const cfg = JSON.parse(document.getElementById('cfg').textContent);
@@ -103,6 +103,37 @@ async function uploadedToken() {
   }
 }
 
+const check = (name, value) => {
+  const input = form.querySelector(`input[name="${name}"][value="${value}"]`);
+  if (input) input.checked = true;
+};
+
+/** Een gekozen doel zet materiaal, kwaliteit en vulling. */
+function applyPurpose(key) {
+  const p = PURPOSES[key];
+  if (!p) return;
+  check('materiaal', p.material);
+  check('kwaliteit', p.quality);
+  check('vulling', p.infill);
+}
+
+/** Houdt het gekozen doel en het advies in lijn met de instellingen eronder. */
+function syncPurpose() {
+  const current = { material: form.elements.materiaal.value, quality: form.elements.kwaliteit.value || 'standard', infill: form.elements.vulling.value || 25 };
+  const chosen = form.querySelector('input[name="doel"]:checked');
+  const key = matchingPurpose(current, chosen?.value);
+  for (const input of form.querySelectorAll('input[name="doel"]')) input.checked = input.value === key;
+
+  const material = MATERIALS[current.material];
+  const advice = el('advice');
+  if (key) {
+    advice.replaceChildren('Ons advies: ', Object.assign(document.createElement('strong'), { textContent: material.label }), `, omdat ${PURPOSES[key].why}. De aanbieder kijkt met je mee.`);
+  } else {
+    const detail = material.tech === 'RESIN' ? '' : `, ${QUALITIES[current.quality].label.toLowerCase()}, ${INFILLS.find((i) => i.value === Number(current.infill))?.label.toLowerCase()} gevuld`;
+    advice.replaceChildren('Eigen instellingen: ', Object.assign(document.createElement('strong'), { textContent: material.label }), `${detail}.`);
+  }
+}
+
 function syncResin(material) {
   const resin = MATERIALS[material]?.tech === 'RESIN';
   el('fdm-quality').disabled = resin;
@@ -113,6 +144,7 @@ function syncResin(material) {
 async function refresh() {
   if (!state.metrics) return;
   syncResin(form.elements.materiaal.value);
+  syncPurpose();
   const data = Object.fromEntries(new FormData(form));
   const body = { ...data, sorteer: el('sort').value, ...(state.token ? { model: state.token } : { metrics: state.metrics }) };
 
@@ -187,7 +219,11 @@ window.addEventListener('drop', (e) => {
   if (file) useFile(file);
 });
 
-form.addEventListener('input', refreshSoon);
+form.addEventListener('input', (e) => {
+  if (e.target.name === 'doel') applyPurpose(e.target.value);
+  refreshSoon();
+});
+syncPurpose();
 form.addEventListener('submit', (e) => e.preventDefault());
 el('sort').addEventListener('change', refresh);
 

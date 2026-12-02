@@ -90,6 +90,7 @@ CREATE TABLE IF NOT EXISTS orders (
   infill INTEGER NOT NULL,
   scale_pct INTEGER NOT NULL,
   quantity INTEGER NOT NULL,
+  purpose TEXT NOT NULL DEFAULT '',
   weight_g REAL NOT NULL,
   print_minutes INTEGER NOT NULL,
   material_cents INTEGER NOT NULL,
@@ -117,6 +118,7 @@ CREATE INDEX IF NOT EXISTS orders_provider ON orders (provider_id);
 CREATE TABLE IF NOT EXISTS payments (
   id INTEGER PRIMARY KEY,
   order_id INTEGER NOT NULL REFERENCES orders(id),
+  proposal_id INTEGER,                    -- bijbetaling voor een materiaalvoorstel
   psp TEXT NOT NULL,
   reference TEXT NOT NULL UNIQUE,
   amount_cents INTEGER NOT NULL,
@@ -125,6 +127,27 @@ CREATE TABLE IF NOT EXISTS payments (
   created_at TEXT NOT NULL DEFAULT (datetime('now')),
   paid_at TEXT
 );
+
+-- Voorstel van de aanbieder om een bestelling in een ander materiaal te printen.
+CREATE TABLE IF NOT EXISTS proposals (
+  id INTEGER PRIMARY KEY,
+  order_id INTEGER NOT NULL REFERENCES orders(id),
+  material TEXT NOT NULL,
+  color TEXT NOT NULL DEFAULT '',
+  note TEXT NOT NULL DEFAULT '',
+  printer_name TEXT NOT NULL DEFAULT '',
+  weight_g REAL NOT NULL,
+  print_minutes INTEGER NOT NULL,
+  material_cents INTEGER NOT NULL,
+  machine_cents INTEGER NOT NULL,
+  startup_cents INTEGER NOT NULL,
+  total_cents INTEGER NOT NULL,
+  fee_cents INTEGER NOT NULL,
+  payout_cents INTEGER NOT NULL,
+  status TEXT NOT NULL DEFAULT 'open' CHECK (status IN ('open', 'accepted', 'declined', 'withdrawn')),
+  created_at TEXT NOT NULL DEFAULT (datetime('now'))
+);
+CREATE INDEX IF NOT EXISTS proposals_order ON proposals (order_id);
 
 CREATE TABLE IF NOT EXISTS conversations (
   id INTEGER PRIMARY KEY,
@@ -157,6 +180,14 @@ CREATE TABLE IF NOT EXISTS reviews (
 );
 CREATE INDEX IF NOT EXISTS reviews_provider ON reviews (provider_id);
 `);
+
+// Kolommen die na de eerste versie zijn toegevoegd, voor databases die al bestonden.
+function addColumn(table, column, definition) {
+  const exists = db.prepare(`PRAGMA table_info(${table})`).all().some((c) => c.name === column);
+  if (!exists) db.exec(`ALTER TABLE ${table} ADD COLUMN ${column} ${definition}`);
+}
+addColumn('orders', 'purpose', "TEXT NOT NULL DEFAULT ''");
+addColumn('payments', 'proposal_id', 'INTEGER');
 
 const statements = new Map();
 function statement(sql) {

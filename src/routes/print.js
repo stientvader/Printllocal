@@ -10,7 +10,7 @@ import { rateLimit } from '../services/auth.js';
 import { isCity } from '../cities.js';
 import { getOffers, parseOptions, parseClientMetrics, modelMetrics, ValidationError } from '../services/quotes.js';
 import { analyzeMesh, MeshError } from '../../shared/mesh.js';
-import { MATERIALS, QUALITIES, INFILLS, LIMITS } from '../../shared/estimate.js';
+import { MATERIALS, QUALITIES, INFILLS, LIMITS, PURPOSES, matchingPurpose } from '../../shared/estimate.js';
 import { sampleStl, SAMPLE_FILENAME } from '../sample.js';
 
 export const router = Router();
@@ -27,10 +27,13 @@ router.get('/nieuw', (req, res) => {
   const model = modelByToken(req.query.model);
   let options;
   try {
-    options = parseOptions(req.query);
+    // Zonder keuze in de link beginnen we bij het meest gekozen doel.
+    const first = PURPOSES.binnen;
+    options = parseOptions(req.query.materiaal ? req.query : { ...req.query, doel: 'binnen', materiaal: first.material, kwaliteit: first.quality, vulling: first.infill });
   } catch {
     options = parseOptions({});
   }
+  const purpose = options.purpose || matchingPurpose(options);
   const city = isCity(String(req.query.plaats)) ? String(req.query.plaats) : req.user?.city || '';
 
   const cfg = {
@@ -71,23 +74,36 @@ router.get('/nieuw', (req, res) => {
 
       <form id="opts" class="options">
         <fieldset>
-          <legend>Materiaal</legend>
-          <div class="pills">${Object.entries(MATERIALS).map(([key, m]) => pill('materiaal', key, m.label, m.hint, key === options.material))}</div>
+          <legend>Waar is het voor?</legend>
+          <div class="pills pills-1">${Object.entries(PURPOSES).map(([key, p]) => pill('doel', key, p.label, p.hint, key === purpose))}</div>
         </fieldset>
-        <fieldset id="fdm-quality">
-          <legend>Kwaliteit</legend>
-          <div class="pills pills-3">${Object.entries(QUALITIES).map(([key, q]) => pill('kwaliteit', key, q.label, `${layer(q.layer)} lagen`, key === options.quality))}</div>
-        </fieldset>
-        <fieldset id="fdm-infill">
-          <legend>Vulling</legend>
-          <div class="pills pills-4">${INFILLS.map((i) => pill('vulling', i.value, i.label, `${i.value}%`, i.value === options.infill))}</div>
-        </fieldset>
-        <p class="hint" id="resin-note" hidden>Resin wordt massief geprint in lagen van 0,05 mm; kwaliteit en vulling zijn dan niet van toepassing.</p>
+        <p class="advice" id="advice" aria-live="polite"></p>
+
+        <details class="advanced" id="advanced"${purpose ? '' : html` open`}>
+          <summary>Zelf materiaal en instellingen kiezen</summary>
+          <div class="options">
+            <fieldset>
+              <legend>Materiaal</legend>
+              <div class="pills">${Object.entries(MATERIALS).map(([key, m]) => pill('materiaal', key, m.label, m.hint, key === options.material))}</div>
+            </fieldset>
+            <fieldset id="fdm-quality">
+              <legend>Kwaliteit</legend>
+              <div class="pills pills-3">${Object.entries(QUALITIES).map(([key, q]) => pill('kwaliteit', key, q.label, `${layer(q.layer)} lagen`, key === options.quality))}</div>
+            </fieldset>
+            <fieldset id="fdm-infill">
+              <legend>Vulling</legend>
+              <div class="pills pills-4">${INFILLS.map((i) => pill('vulling', i.value, i.label, `${i.value}%`, i.value === options.infill))}</div>
+            </fieldset>
+            <p class="hint" id="resin-note" hidden>Resin wordt massief geprint in lagen van 0,05 mm; kwaliteit en vulling zijn dan niet van toepassing.</p>
+            <label>Schaal (%)<input type="number" name="schaal" value="${options.scalePct}" min="${LIMITS.scaleMin}" max="${LIMITS.scaleMax}" step="1" inputmode="numeric" required>
+              <span class="hint">100% is de maat uit het bestand. Controleer de afmetingen hierboven.</span></label>
+          </div>
+        </details>
+
         <div class="row-2">
-          <label>Schaal (%)<input type="number" name="schaal" value="${options.scalePct}" min="${LIMITS.scaleMin}" max="${LIMITS.scaleMax}" step="1" inputmode="numeric" required></label>
           <label>Aantal<input type="number" name="aantal" value="${options.quantity}" min="1" max="${LIMITS.quantityMax}" step="1" inputmode="numeric" required></label>
+          <label>Jouw plaats${citySelect('plaats', city, { required: false, placeholder: 'Kies' })}</label>
         </div>
-        <label>Jouw plaats${citySelect('plaats', city, { required: false, placeholder: 'Kies een plaats voor afstanden' })}</label>
       </form>
 
       <section>

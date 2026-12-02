@@ -3,7 +3,11 @@ import { config } from '../config.js';
 import { money } from '../html.js';
 import { getOffers, modelMetrics, ValidationError } from './quotes.js';
 import { ensureConversation, addMessage } from './chat.js';
-import { createPayment, confirmPayment, cancelOpenPayments, refundPayment, paymentByReference } from './payments.js';
+import {
+  createPayment, confirmPayment, cancelOpenPayments, refundPayment, paymentByReference, openProposalPayment,
+  refundPaymentByReference, refundPart,
+} from './payments.js';
+import { MATERIALS } from '../../shared/estimate.js';
 
 const ORDER_SQL = `
   SELECT o.*, m.filename, m.format, m.size_x, m.size_y, m.size_z, m.token AS model_token,
@@ -73,11 +77,11 @@ export function createOrder(user, { token, providerId, options, color, delivery,
   return tx(() => {
     const id = run(
       `INSERT INTO orders (model_id, customer_id, provider_id, printer_name, material, color, quality, infill, scale_pct,
-                           quantity, weight_g, print_minutes, material_cents, machine_cents, startup_cents, shipping_cents,
+                           quantity, purpose, weight_g, print_minutes, material_cents, machine_cents, startup_cents, shipping_cents,
                            total_cents, fee_cents, payout_cents, delivery, address, note)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       model.id, user.id, offer.providerId, offer.printerName, options.material, color, options.quality, options.infill,
-      options.scalePct, options.quantity, quote.totalWeightG, quote.totalMinutes, offer.materialCents, offer.machineCents,
+      options.scalePct, options.quantity, options.purpose || '', quote.totalWeightG, quote.totalMinutes, offer.materialCents, offer.machineCents,
       offer.startupCents, shippingCents, totalCents, feeCents, totalCents - feeCents, delivery, address,
       String(note || '').trim().slice(0, 1000),
     ).lastInsertRowid;
@@ -92,6 +96,16 @@ export function payOrder(reference, method) {
   return tx(() => {
     const payment = paymentByReference(reference);
     if (!payment) return null;
+    if (payment.proposal_id) {
+      if (confirmPayment(reference, method)) {
+        const proposal = get('SELECT * FROM proposals WHERE id = ?', payment.proposal_id);
+        const order = get(`${ORDER_SQL} WHERE o.id = ?`, payment.order_id);
+        // Bijbetaald voor een voorstel dat intussen is vervallen: meteen terugstorten.
+        if (proposal.status === 'open' && order.status === 'paid') applyProposal(order, proposal);
+        else refundPaymentByReference(reference);
+      }
+      return payment.order_id;
+    }
     if (confirmPayment(reference, method)) {
       const paid = run(
         `UPDATE orders SET status = 'paid', paid_at = datetime('now') WHERE id = ? AND status = 'awaiting_payment'`,
@@ -155,10 +169,10 @@ export function performAction(user, orderId, name) {
     ).changes;
     if (!changed) throw new ValidationError('Deze actie kan nu niet (meer).');
 
-    if (action.refund) {
-      cancelOpenPayments(order.id);
-      refundPayment(order.id);
-    }
+    // Een openstaand materiaalvoorstel vervalt zodra de bestelling verder gaat of stopt.
+    run(`UPDATE proposals SET status = 'withdrawn' WHERE order_id = ? AND status = 'open'`, order.id);
+    cancelOpenPayments(order.id);
+    if (action.refund) refundPayment(order.id);
     if (order.paid_at) notify(order, user.id, action.text(order));
     return order;
   });
@@ -179,3 +193,113 @@ export function addReview(user, orderId, rating, comment) {
 }
 
 export const reviewForOrder = (orderId) => get('SELECT * FROM reviews WHERE order_id = ?', orderId);
+
+// ---------------------------------------------------------------- materiaalvoorstel
+// De klant koos misschien een materiaal dat niet bij het doel past. De aanbieder
+// kan dan, vóór het accepteren, een ander materiaal voorstellen. Pas als de klant
+// akkoord is (en een eventueel verschil heeft bijbetaald) wordt de bestelling aangepast.
+
+const label = (material, color) => MATERIALS[material].label + (color ? `, ${color}` : '');
+
+export const openProposal = (orderId) => get(`SELECT * FROM proposals WHERE order_id = ? AND status = 'open'`, orderId);
+
+function quoteMaterial(order, material) {
+  const model = get('SELECT * FROM models WHERE id = ?', order.model_id);
+  const options = { material, quality: order.quality, infill: order.infill, scalePct: order.scale_pct, quantity: order.quantity };
+  const quote = getOffers(modelMetrics(model), options, { providerId: order.provider_id, includePaused: true });
+  const offer = quote.offers[0];
+  if (!offer) return null;
+  const totalCents = offer.printCents + order.shipping_cents;
+  const feeCents = Math.round((offer.printCents * config.platformFeePct) / 100);
+  return { material, colors: offer.colors, offer, quote, totalCents, feeCents, payoutCents: totalCents - feeCents };
+}
+
+/** De andere materialen waarin deze aanbieder de bestelling kan printen, met de nieuwe prijs. */
+export function proposalChoices(order) {
+  return all('SELECT material FROM provider_materials WHERE provider_id = ? AND material != ? ORDER BY id', order.provider_id, order.material)
+    .filter((m) => Object.hasOwn(MATERIALS, m.material))
+    .map((m) => quoteMaterial(order, m.material))
+    .filter(Boolean);
+}
+
+export function createProposal(user, orderId, material, color, note) {
+  return tx(() => {
+    const order = getOrderFor(user, orderId);
+    if (!order || order.role !== 'provider') throw new ValidationError('Bestelling niet gevonden.');
+    if (order.status !== 'paid') throw new ValidationError('Een ander materiaal voorstellen kan alleen vóór het accepteren.');
+    if (openProposal(order.id)) throw new ValidationError('Er staat al een voorstel open bij de klant.');
+
+    material = String(material);
+    const choice = Object.hasOwn(MATERIALS, material) && material !== order.material ? quoteMaterial(order, material) : null;
+    if (!choice || !get('SELECT 1 FROM provider_materials WHERE provider_id = ? AND material = ?', order.provider_id, material)) {
+      throw new ValidationError('Kies een materiaal dat je aanbiedt en waarin dit model past.');
+    }
+    color = String(color || '').trim();
+    if (choice.colors.length ? !choice.colors.includes(color) : color) throw new ValidationError('Kies een kleur die je in dit materiaal hebt.');
+    note = String(note || '').trim().slice(0, 500);
+    if (note.length < 5) throw new ValidationError('Leg de klant kort uit waarom je dit materiaal voorstelt.');
+
+    const { offer, quote } = choice;
+    run(
+      `INSERT INTO proposals (order_id, material, color, note, printer_name, weight_g, print_minutes, material_cents,
+                              machine_cents, startup_cents, total_cents, fee_cents, payout_cents)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      order.id, material, color, note, offer.printerName, quote.totalWeightG, quote.totalMinutes, offer.materialCents,
+      offer.machineCents, offer.startupCents, choice.totalCents, choice.feeCents, choice.payoutCents,
+    );
+    notify(order, user.id, `${order.provider_name} stelt voor om bestelling #${order.id} in ${label(material, color)} te printen in plaats van ${label(order.material, order.color)} (${money(choice.totalCents)} in plaats van ${money(order.total_cents)}): “${note}”`);
+  });
+}
+
+function applyProposal(order, proposal) {
+  run(
+    `UPDATE orders SET material = ?, color = ?, printer_name = ?, weight_g = ?, print_minutes = ?, material_cents = ?,
+            machine_cents = ?, startup_cents = ?, total_cents = ?, fee_cents = ?, payout_cents = ?,
+            status = 'printing', accepted_at = datetime('now')
+      WHERE id = ? AND status = 'paid'`,
+    proposal.material, proposal.color, proposal.printer_name, proposal.weight_g, proposal.print_minutes, proposal.material_cents,
+    proposal.machine_cents, proposal.startup_cents, proposal.total_cents, proposal.fee_cents, proposal.payout_cents, order.id,
+  );
+  run(`UPDATE proposals SET status = 'accepted' WHERE id = ?`, proposal.id);
+  const refund = order.total_cents - proposal.total_cents;
+  if (refund > 0) refundPart(order.id, refund);
+  notify(order, order.customer_id, `${order.customer_name} is akkoord met ${label(proposal.material, proposal.color)}${refund > 0 ? ` en krijgt ${money(refund)} terug` : ''}. ${order.provider_name} gaat aan de slag.`);
+}
+
+/**
+ * Antwoord van de klant. Bij akkoord op een duurder materiaal volgt eerst een
+ * bijbetaling; de bestelling verandert pas als die binnen is.
+ * @returns {{ checkoutUrl?: string }}
+ */
+export function answerProposal(user, orderId, accept) {
+  return tx(() => {
+    const order = getOrderFor(user, orderId);
+    const proposal = order && openProposal(order.id);
+    if (!order || order.role !== 'customer' || !proposal || order.status !== 'paid') throw new ValidationError('Er staat geen voorstel (meer) open.');
+
+    if (!accept) {
+      run(`UPDATE proposals SET status = 'declined' WHERE id = ?`, proposal.id);
+      cancelOpenPayments(order.id);
+      notify(order, user.id, `${order.customer_name} houdt het liever bij ${label(order.material, order.color)}.`);
+      return {};
+    }
+    const extra = proposal.total_cents - order.total_cents;
+    if (extra > 0) {
+      const payment = openProposalPayment(proposal.id) || createPayment({ id: order.id, total_cents: extra }, proposal.id);
+      return { checkoutUrl: `/betalen/${payment.reference}` };
+    }
+    applyProposal(order, proposal);
+    return {};
+  });
+}
+
+export function withdrawProposal(user, orderId) {
+  return tx(() => {
+    const order = getOrderFor(user, orderId);
+    const proposal = order && openProposal(order.id);
+    if (!order || order.role !== 'provider' || !proposal) throw new ValidationError('Er staat geen voorstel (meer) open.');
+    run(`UPDATE proposals SET status = 'withdrawn' WHERE id = ?`, proposal.id);
+    cancelOpenPayments(order.id);
+    notify(order, user.id, `${order.provider_name} heeft het voorstel voor ${label(proposal.material, proposal.color)} ingetrokken.`);
+  });
+}

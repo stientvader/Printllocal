@@ -138,7 +138,7 @@ export async function seed() {
     providers[first] = id;
   }
 
-  const options = (o) => ({ material: o.materiaal ?? 'PLA', quality: o.kwaliteit ?? 'standard', infill: o.vulling ?? 25, scalePct: o.schaal ?? 100, quantity: o.aantal ?? 1 });
+  const options = (o) => ({ material: o.materiaal ?? 'PLA', quality: o.kwaliteit ?? 'standard', infill: o.vulling ?? 25, scalePct: o.schaal ?? 100, quantity: o.aantal ?? 1, purpose: o.doel ?? '' });
   const colorOf = (providerId, material) => get('SELECT colors FROM provider_materials WHERE provider_id = ? AND material = ?', providerId, material).colors.split(',')[0].trim();
 
   function order(customer, provider, filename, opts, extra = {}) {
@@ -189,14 +189,14 @@ export async function seed() {
   performAction(users.Noor, shipped, 'ship');
   backdate(shipped, 4);
 
-  const printing = order('Mila', 'Sanne', 'tandwiel-keukenmachine.stl', { materiaal: 'PETG', vulling: 50 }, { note: 'Het is een vervangend tandwiel voor mijn keukenmachine, dus het moet tegen een stootje kunnen.' });
+  const printing = order('Mila', 'Sanne', 'tandwiel-keukenmachine.stl', { materiaal: 'PETG', vulling: 50, doel: 'stevig' }, { note: 'Het is een vervangend tandwiel voor mijn keukenmachine, dus het moet tegen een stootje kunnen.' });
   performAction(users.Sanne, printing, 'accept');
   backdate(printing, 1);
   const conversation = ensureConversation(users.Mila.id, providers.Sanne);
   addMessage(conversation, users.Sanne.id, 'Hoi Mila! Dan print ik hem met extra wanden, dat is sterker dan alleen meer vulling. Morgenavond is hij klaar.');
   addMessage(conversation, users.Mila.id, 'Top, dank je! Dan kom ik hem donderdag na het werk ophalen.');
 
-  order('Koen', 'Sanne', 'wandhaak-fiets.stl', { schaal: 180, aantal: 2 }, { delivery: 'shipping', note: 'Graag in het zwart, hij komt in de schuur te hangen.' });
+  order('Koen', 'Sanne', 'wandhaak-fiets.stl', { schaal: 180, aantal: 2, vulling: 15, doel: 'binnen' }, { delivery: 'shipping', note: 'Graag in het zwart, hij komt in de schuur te hangen en moet een fiets van 18 kilo dragen.' });
 
   return true;
 }

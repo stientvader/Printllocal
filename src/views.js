@@ -20,6 +20,7 @@ const ICONS = {
   printer: '<path d="M4 4h16v16H4z"/><path d="M8 4v5h8V4M12 9v4M9 17h6"/>',
   back: '<path d="m15 5-7 7 7 7"/>',
   send: '<path d="m4 12 16-8-6 16-3-6z"/>',
+  arrow: '<path d="M4 12h15M13 6l6 6-6 6"/>',
   bolt: '<path d="M13 2 5 13.5h6L10 22l9-12h-6z"/>',
 };
 

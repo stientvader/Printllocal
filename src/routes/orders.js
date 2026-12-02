@@ -8,10 +8,10 @@ import { flash } from '../flash.js';
 import { getOffers, parseOptions, optionsQuery, modelMetrics, ValidationError } from '../services/quotes.js';
 import {
   createOrder, payOrder, getOrderFor, ordersAsCustomer, ordersAsProvider, allowedActions, performAction,
-  addReview, reviewForOrder,
+  addReview, reviewForOrder, openProposal, proposalChoices, createProposal, answerProposal, withdrawProposal,
 } from '../services/orders.js';
 import { paymentByReference, openPayment } from '../services/payments.js';
-import { MATERIALS, QUALITIES, INFILLS } from '../../shared/estimate.js';
+import { MATERIALS, QUALITIES, INFILLS, PURPOSES } from '../../shared/estimate.js';
 import { modelPath } from './print.js';
 
 export const router = Router();
@@ -19,9 +19,10 @@ router.use(['/bestellen', '/betalen', '/bestellingen'], requireUser);
 
 const infillLabel = (value) => INFILLS.find((i) => i.value === value)?.label ?? `${value}%`;
 
-function specs({ material, color, quality, infill, scalePct, quantity }) {
+function specs({ material, color, quality, infill, scalePct, quantity, purpose }) {
   const resin = MATERIALS[material].tech === 'RESIN';
   return [
+    PURPOSES[purpose] ? ['Waar het voor is', PURPOSES[purpose].label] : null,
     ['Materiaal', MATERIALS[material].label + (color ? `, ${color}` : '')],
     resin ? null : ['Kwaliteit', `${QUALITIES[quality].label} (${layer(QUALITIES[quality].layer)})`],
     resin ? null : ['Vulling', `${infillLabel(infill)} (${infill}%)`],
@@ -76,6 +77,7 @@ function checkoutPage(req, res, ctx, { error = '', values = {} } = {}) {
       <input type="hidden" name="vulling" value="${options.infill}">
       <input type="hidden" name="schaal" value="${options.scalePct}">
       <input type="hidden" name="aantal" value="${options.quantity}">
+      <input type="hidden" name="doel" value="${options.purpose}">
 
       ${offer.colors.length
         ? html`<label>Kleur<select name="kleur" required>
@@ -160,7 +162,9 @@ router.get('/betalen/:ref', (req, res, next) => {
   const found = paymentFor(req);
   if (!found) return next();
   const { payment, order } = found;
-  if (payment.status !== 'open' || order.status !== 'awaiting_payment') return res.redirect(`/bestellingen/${order.id}`);
+  // Open staat óf de eerste betaling, óf een bijbetaling voor een materiaalvoorstel.
+  const payable = payment.proposal_id ? order.status === 'paid' : order.status === 'awaiting_payment';
+  if (payment.status !== 'open' || !payable) return res.redirect(`/bestellingen/${order.id}`);
 
   const body = html`
     <div class="auth">
@@ -168,7 +172,7 @@ router.get('/betalen/:ref', (req, res, next) => {
       <section class="card pay-card">
         <div class="muted">Te betalen aan ${config.siteName}</div>
         <div class="pay-amount">${money(payment.amount_cents)}</div>
-        <div class="meta">Bestelling #${order.id} · ${order.filename} · ${order.provider_name}</div>
+        <div class="meta">${payment.proposal_id ? 'Bijbetaling voor ander materiaal · ' : ''}Bestelling #${order.id} · ${order.filename} · ${order.provider_name}</div>
       </section>
       <form method="post" action="/betalen/${payment.reference}" class="form">
         <fieldset>
@@ -191,7 +195,11 @@ router.post('/betalen/:ref', (req, res, next) => {
   const method = req.body.methode === 'creditcard' ? 'creditcard' : 'ideal';
   payOrder(found.payment.reference, method);
   const order = getOrderFor(req.user, found.order.id);
-  if (order.status === 'paid') flash(res, `Betaling geslaagd. ${order.provider_name} heeft je opdracht ontvangen.`);
+  if (found.payment.proposal_id) {
+    if (order.status === 'printing') flash(res, `Bijbetaling geslaagd. ${order.provider_name} gaat aan de slag.`);
+  } else if (order.status === 'paid') {
+    flash(res, `Betaling geslaagd. ${order.provider_name} heeft je opdracht ontvangen.`);
+  }
   res.redirect(303, `/bestellingen/${order.id}`);
 });
 
@@ -253,12 +261,17 @@ function nextStep(o, review) {
   const can = allowedActions(o);
   const cust = o.role === 'customer';
   const pay = cust && o.status === 'awaiting_payment' ? openPayment(o.id) : null;
+  const proposed = o.status === 'paid' && !!openProposal(o.id);
 
   const text = {
     awaiting_payment: 'Je bestelling is nog niet betaald. De aanbieder ziet hem pas na betaling.',
-    paid: cust
-      ? `${o.provider_name} heeft je opdracht ontvangen en laat weten of het gaat lukken.`
-      : 'Nieuwe opdracht. Download het bestand, controleer of je het kunt printen en accepteer de opdracht.',
+    paid: proposed
+      ? cust
+        ? `${o.provider_name} wil je opdracht graag in een ander materiaal printen. Bekijk het voorstel hieronder.`
+        : `Je wacht op het antwoord van ${o.customer_name} op je voorstel. Accepteer je nu toch, dan vervalt het voorstel.`
+      : cust
+        ? `${o.provider_name} heeft je opdracht ontvangen en laat weten of het gaat lukken.`
+        : 'Nieuwe opdracht. Download het bestand, controleer of je het kunt printen en accepteer de opdracht.',
     printing: cust
       ? `${o.provider_name} is met je print bezig.`
       : `Print de opdracht en markeer hem daarna als ${o.delivery === 'pickup' ? 'klaar om op te halen' : 'verzonden'}.`,
@@ -276,12 +289,67 @@ function nextStep(o, review) {
   return html`<section class="card next-step">
     <p>${text}</p>
     ${pay ? html`<a class="btn btn-accent btn-block" href="/betalen/${pay.reference}">Nu betalen · ${money(o.total_cents)}</a>` : ''}
-    ${can.includes('accept') ? actionButton(o, 'accept', 'Opdracht accepteren') : ''}
+    ${can.includes('accept') ? actionButton(o, 'accept', proposed ? `Toch accepteren in ${MATERIALS[o.material].label}` : 'Opdracht accepteren', proposed ? '' : 'btn-primary') : ''}
     ${can.includes('decline') ? actionButton(o, 'decline', 'Afwijzen', '', 'Weet je zeker dat je deze opdracht wilt afwijzen? De klant krijgt het bedrag terug.') : ''}
     ${can.includes('ship') ? actionButton(o, 'ship', o.delivery === 'pickup' ? 'Markeer als klaar om op te halen' : 'Markeer als verzonden') : ''}
     ${can.includes('complete') ? actionButton(o, 'complete', 'Ik heb mijn print ontvangen', 'btn-accent', `Hiermee geef je de betaling vrij aan ${o.provider_name}. Doorgaan?`) : ''}
     ${can.includes('cancel') ? actionButton(o, 'cancel', 'Bestelling annuleren', '', 'Weet je zeker dat je deze bestelling wilt annuleren?') : ''}
   </section>`;
+}
+
+const materialLabel = (material, color) => MATERIALS[material].label + (color ? `, ${color}` : '');
+const signed = (cents) => (cents === 0 ? 'zelfde prijs' : `${cents > 0 ? '+' : '−'} ${money(Math.abs(cents))}`);
+
+/** Voorstel voor een ander materiaal: de klant beslist, de aanbieder wacht of trekt het in. */
+function proposalSection(o, error) {
+  if (o.status !== 'paid') return '';
+  const proposal = openProposal(o.id);
+  const diff = proposal ? proposal.total_cents - o.total_cents : 0;
+
+  if (proposal && o.role === 'customer') {
+    return html`<section class="card proposal" id="voorstel">
+      <h2>${o.provider_name} stelt een ander materiaal voor</h2>
+      <p class="proposal-swap"><span>${materialLabel(o.material, o.color)}</span> ${icon('arrow')} <strong>${materialLabel(proposal.material, proposal.color)}</strong></p>
+      <p class="quote">“${proposal.note}”</p>
+      <dl class="price">
+        <div><dt>Je betaalde</dt><dd>${money(o.total_cents)}</dd></div>
+        <div class="price-total"><dt>Nieuwe prijs</dt><dd>${money(proposal.total_cents)}</dd></div>
+      </dl>
+      ${errorBox(error)}
+      <form method="post" action="/bestellingen/${o.id}/voorstel/antwoord" class="stack">
+        <button class="btn btn-accent btn-block" name="antwoord" value="akkoord">${diff > 0 ? `Akkoord, ${money(diff)} bijbetalen` : diff < 0 ? `Akkoord, ik krijg ${money(-diff)} terug` : 'Akkoord'}</button>
+        <button class="btn btn-block" name="antwoord" value="nee">Nee, houd het bij ${MATERIALS[o.material].label}</button>
+      </form>
+      <p class="hint">Twijfel je? Stuur ${o.provider_name} een bericht. Zolang je niet reageert verandert er niets.</p>
+    </section>`;
+  }
+  if (o.role !== 'provider') return '';
+  if (proposal) {
+    return html`<section class="card proposal" id="voorstel">
+      <h2>Je voorstel staat open</h2>
+      <p>${materialLabel(proposal.material, proposal.color)} voor ${money(proposal.total_cents)} (${signed(diff)}). ${o.customer_name} moet nog reageren.</p>
+      <form method="post" action="/bestellingen/${o.id}/voorstel/intrekken"><button class="btn btn-block">Voorstel intrekken</button></form>
+    </section>`;
+  }
+  const choices = proposalChoices(o);
+  if (!choices.length) return '';
+  return html`<details class="advanced" id="voorstel"${error ? html` open` : ''}>
+    <summary>Past een ander materiaal beter? Doe een voorstel</summary>
+    <form method="post" action="/bestellingen/${o.id}/voorstel" class="form">
+      <p class="hint">${PURPOSES[o.purpose] ? `De klant gaf aan: “${PURPOSES[o.purpose].label.toLowerCase()}”. ` : ''}De klant ziet de nieuwe prijs en moet akkoord geven voordat er iets verandert.</p>
+      ${errorBox(error)}
+      <label>Materiaal en kleur
+        <select name="voorstel" required>
+          <option value="">Kies een materiaal</option>
+          ${choices.map((c) => html`<optgroup label="${MATERIALS[c.material].label} · ${money(c.totalCents)} (${signed(c.totalCents - o.total_cents)})">
+            ${(c.colors.length ? c.colors : ['']).map((color) => html`<option value="${c.material}|${color}">${MATERIALS[c.material].label}${color ? `, ${color}` : ', kleur in overleg'}</option>`)}
+          </optgroup>`)}
+        </select></label>
+      <label>Waarom raad je dit aan?
+        <textarea name="reden" rows="3" maxlength="500" required minlength="5" placeholder="Bijvoorbeeld: PLA wordt zacht in de zon, ASA blijft goed."></textarea></label>
+      <button class="btn btn-primary">Voorstel sturen</button>
+    </form>
+  </details>`;
 }
 
 function reviewSection(o, review, error) {
@@ -306,7 +374,7 @@ function reviewSection(o, review, error) {
   </section>`;
 }
 
-function orderPage(req, res, o, { reviewError = '' } = {}) {
+function orderPage(req, res, o, { reviewError = '', proposalError = '' } = {}) {
   const review = reviewForOrder(o.id);
   const provider = o.role === 'provider';
   const conversation = get('SELECT id FROM conversations WHERE customer_id = ? AND provider_id = ?', o.customer_id, o.provider_id);
@@ -319,12 +387,13 @@ function orderPage(req, res, o, { reviewError = '' } = {}) {
     <div class="row-between">${statusBadge(o)}<span class="muted small">Geplaatst op ${dateShort(o.created_at)}</span></div>
     ${timeline(o)}
     ${nextStep(o, review)}
+    ${proposalSection(o, proposalError)}
     ${reviewSection(o, review, reviewError)}
 
     <section class="card">
       <div class="row-between"><strong>${o.filename}</strong>${canDownload ? html`<a class="link" href="/bestellingen/${o.id}/bestand">${icon('download')} Download</a>` : ''}</div>
       <div class="meta">${[o.size_x, o.size_y, o.size_z].map((d) => number(d * s)).join(' × ')} mm · ${weight(o.weight_g)} · ${duration(o.print_minutes)} printen</div>
-      ${specList([...specs({ material: o.material, color: o.color, quality: o.quality, infill: o.infill, scalePct: o.scale_pct, quantity: o.quantity }), ['Printer', o.printer_name]])}
+      ${specList([...specs({ material: o.material, color: o.color, quality: o.quality, infill: o.infill, scalePct: o.scale_pct, quantity: o.quantity, purpose: o.purpose }), ['Printer', o.printer_name]])}
     </section>
 
     <section class="card">
@@ -390,6 +459,31 @@ router.post('/bestellingen/:id/beoordeling', (req, res, next) => {
     orderPage(req, res.status(400), order, { reviewError: err.message });
   }
 });
+
+/** Voert een voorstel-actie uit; bij een fout tonen we de bestelling opnieuw met de melding. */
+const proposalRoute = (handler) => (req, res, next) => {
+  const id = Number(req.params.id);
+  try {
+    const url = handler(req, id);
+    res.redirect(303, url || `/bestellingen/${id}`);
+  } catch (err) {
+    if (!(err instanceof ValidationError)) throw err;
+    const order = getOrderFor(req.user, id);
+    if (!order) return next();
+    orderPage(req, res.status(400), order, { proposalError: err.message });
+  }
+};
+
+router.post('/bestellingen/:id/voorstel', proposalRoute((req, id) => {
+  const [material, color = ''] = String(req.body.voorstel || '').split('|');
+  createProposal(req.user, id, material, color, req.body.reden);
+}));
+
+router.post('/bestellingen/:id/voorstel/antwoord', proposalRoute((req, id) => answerProposal(req.user, id, req.body.antwoord === 'akkoord').checkoutUrl));
+
+router.post('/bestellingen/:id/voorstel/intrekken', proposalRoute((req, id) => {
+  withdrawProposal(req.user, id);
+}));
 
 router.get('/bestellingen/:id/bestand', (req, res, next) => {
   const order = getOrderFor(req.user, Number(req.params.id));

@@ -15,6 +15,23 @@ export const MATERIALS = {
   RESIN: { label: 'Resin', tech: 'RESIN', density: 1.12, hint: 'Zeer fijne details' },
 };
 
+// Voor wie niets van 3D-printen weet: de klant kiest waar het voor is, wij
+// vertalen dat naar materiaal en instellingen. `why` is het advies in gewone taal.
+export const PURPOSES = {
+  binnen: { label: 'Decoratie of voor binnen', hint: 'Bakje, figuurtje, houder', material: 'PLA', quality: 'standard', infill: 15, why: 'het strak print, in veel kleuren bestaat en het voordeligst is' },
+  stevig: { label: 'Moet tegen een stootje kunnen', hint: 'Onderdeel, haak, tandwiel', material: 'PETG', quality: 'standard', infill: 50, why: 'het sterk en taai is en tegen warmte kan' },
+  buiten: { label: 'Voor buiten', hint: 'Zon, regen en vorst', material: 'ASA', quality: 'standard', infill: 25, why: 'het niet verkleurt of verweert in zon en regen' },
+  flexibel: { label: 'Moet kunnen buigen', hint: 'Hoesje, dop, rubbertje', material: 'TPU', quality: 'standard', infill: 25, why: 'het rubberachtig is en terugveert' },
+  detail: { label: 'Klein met fijne details', hint: 'Miniatuur, sieraad', material: 'RESIN', quality: 'standard', infill: 25, why: 'het veel scherpere details geeft dan filament' },
+};
+
+/** Het doel waarvan de instellingen precies overeenkomen, of '' bij eigen instellingen. */
+export function matchingPurpose({ material, quality, infill }, preferred = '') {
+  const fitsPreset = (p) => p.material === material && (MATERIALS[material].tech === 'RESIN' || (p.quality === quality && p.infill === Number(infill)));
+  if (PURPOSES[preferred] && fitsPreset(PURPOSES[preferred])) return preferred;
+  return Object.keys(PURPOSES).find((key) => fitsPreset(PURPOSES[key])) || '';
+}
+
 // flow = gemiddeld werkelijk geëxtrudeerd volume in mm³/s, inclusief verplaatsen
 // en versnellen. Dat ligt ver onder het maximum van de printer.
 export const QUALITIES = {
