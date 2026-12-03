@@ -52,9 +52,9 @@ export function endSession(req, res) {
 
 export function loadUser(req, res, next) {
   const token = readCookie(req, 'sid');
-  req.user = token
+  const user = token
     ? get(
-        `SELECT u.id, u.name, u.email, u.city, p.id AS provider_id
+        `SELECT u.id, u.name, u.email, u.city, u.is_admin, p.id AS provider_id
            FROM sessions s
            JOIN users u ON u.id = s.user_id
            LEFT JOIN providers p ON p.user_id = u.id
@@ -63,6 +63,9 @@ export function loadUser(req, res, next) {
         Date.now(),
       ) || null
     : null;
+  // Beheerders: in de database aangevinkt, of via ADMIN_EMAILS in de omgeving.
+  if (user) user.is_admin = user.is_admin || config.adminEmails.includes(user.email.toLowerCase()) ? 1 : 0;
+  req.user = user;
   next();
 }
 
@@ -113,3 +116,9 @@ setInterval(() => {
   const now = Date.now();
   for (const [key, bucket] of buckets) if (bucket.reset < now) buckets.delete(key);
 }, 60_000).unref();
+
+export function requireAdmin(req, res, next) {
+  if (req.user?.is_admin) return next();
+  if (!req.user) return requireUser(req, res, next);
+  res.status(404).send('Niet gevonden.');
+}

@@ -91,7 +91,7 @@ test('voorbereiding: aanbieder met drie materialen en een betaalde bestelling in
 
   ctx.order = async (extra = {}) => {
     const first = PURPOSES.binnen;
-    const form = { model: ctx.token, aanbieder: ctx.providerId, doel: 'binnen', materiaal: first.material, kwaliteit: first.quality, vulling: first.infill, schaal: '300', aantal: '1', kleur: 'wit', levering: 'pickup', ...extra };
+    const form = { model: ctx.token, aanbieder: ctx.providerId, doel: 'binnen', materiaal: first.material, kwaliteit: first.quality, vulling: first.infill, schaal: '300', aantal: '1', kleur: 'wit', levering: 'pickup', rechten: '1', ...extra };
     const payUrl = (await customer.post('/bestellen', { form })).headers.get('location');
     await customer.post(payUrl, { form: { methode: 'ideal' } });
     return get('SELECT * FROM orders ORDER BY id DESC LIMIT 1');

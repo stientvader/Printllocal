@@ -113,6 +113,11 @@ function measure(p) {
   const ox = p[0], oy = p[1], oz = p[2];
   let volume = 0;
   let area = 0;
+  // Overhang: vlakken die steiler dan 45° naar beneden wijzen hebben steun nodig. We weten pas
+  // aan het eind of de driehoeken naar buiten of naar binnen gedraaid zijn (teken van het
+  // volume), dus houden we beide richtingen bij: som van (projectie-oppervlak) en (oppervlak × hoogte).
+  const SIN45 = Math.SQRT1_2;
+  let downA = 0, downAZ = 0, upA = 0, upAZ = 0;
 
   for (let i = 0; i < p.length; i += 9) {
     for (let k = 0; k < 9; k++) {
@@ -128,12 +133,21 @@ function measure(p) {
     const ux = bx - ax, uy = by - ay, uz = bz - az;
     const vx = cx - ax, vy = cy - ay, vz = cz - az;
     const nx = uy * vz - uz * vy, ny = uz * vx - ux * vz, nz = ux * vy - uy * vx;
-    area += Math.sqrt(nx * nx + ny * ny + nz * nz) / 2;
+    const len = Math.sqrt(nx * nx + ny * ny + nz * nz);
+    area += len / 2;
+    if (len > 0) {
+      const proj = Math.abs(nz) / 2; // oppervlak van de driehoek gezien van onderen
+      const zc = (p[i + 2] + p[i + 5] + p[i + 8]) / 3;
+      if (nz / len < -SIN45) { downA += proj; downAZ += proj * zc; }
+      else if (nz / len > SIN45) { upA += proj; upAZ += proj * zc; }
+    }
 
     // Volume als som van getekende tetraëders (oorsprong – a – b – c).
     volume += (ax * (by * cz - bz * cy) + ay * (bz * cx - bx * cz) + az * (bx * cy - by * cx)) / 6;
   }
 
+  // Bij naar buiten gedraaide driehoeken (positief volume) wijzen de overhangen omlaag.
+  const support = volume >= 0 ? downAZ - min[2] * downA : upAZ - min[2] * upA;
   volume = Math.abs(volume);
   const size = [max[0] - min[0], max[1] - min[1], max[2] - min[2]];
   const largest = Math.max(...size);
@@ -147,5 +161,6 @@ function measure(p) {
   if (volume < 1) {
     throw new MeshError('Dit model heeft geen volume. Controleer of het een gesloten (waterdicht) model is.');
   }
-  return { volume, area, size, min };
+  // support: ruimte (mm³) tussen de bouwplaat en de overhangen; daar komt steunmateriaal.
+  return { volume, area, size, min, support: Math.max(0, support) };
 }

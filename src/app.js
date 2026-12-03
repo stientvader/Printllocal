@@ -12,6 +12,7 @@ import { router as orders } from './routes/orders.js';
 import { router as messages } from './routes/messages.js';
 import { router as provider } from './routes/provider.js';
 import { router as requests } from './routes/requests.js';
+import { router as disputes } from './routes/disputes.js';
 
 export function createApp() {
   const app = express();
@@ -42,7 +43,7 @@ export function createApp() {
   });
   app.use(loadUser, loadFlash);
 
-  app.use(site, auth, print, orders, messages, provider, requests);
+  app.use(site, auth, print, orders, messages, provider, requests, disputes);
 
   const wantsJson = (req) => req.path.startsWith('/api/');
 

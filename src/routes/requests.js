@@ -48,7 +48,9 @@ function requestForm(req, res, { error = '', values = {} } = {}) {
     ${pageHead('Vraag offertes aan', { back: '/nieuw', sub: 'Beschrijf wat je nodig hebt. Aanbieders in de buurt sturen je een prijs.' })}
     ${errorBox(error)}
     <form method="post" action="/aanvraag" class="form" id="request-form">
-      ${model ? html`<input type="hidden" name="model" value="${model.token}"><p class="notice notice-ok">${icon('check')} ${model.filename} gaat mee met je aanvraag.</p>` : ''}
+      ${model ? html`<input type="hidden" name="model" value="${model.token}"><p class="notice notice-ok">${icon('check')} ${model.filename} gaat mee met je aanvraag.</p>
+        <label class="check rights"><input type="checkbox" name="rechten" value="1" required${checked(values.rechten === '1')}>
+          <span>Ik mag dit model laten printen: het is mijn eigen ontwerp, of de licentie staat betaald printen door een ander toe.</span></label>` : ''}
       <label>Wat wil je laten maken?
         <textarea name="omschrijving" rows="4" maxlength="2000" required minlength="10" placeholder="Bijv. het knopje van mijn vaatwasser is afgebroken. Het is 3 cm breed.">${values.omschrijving ?? ''}</textarea></label>
       ${photoPicker('Foto\'s', 'Van het kapotte onderdeel, of van de plek waar het komt.')}

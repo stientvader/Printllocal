@@ -59,18 +59,25 @@ const RESIN_LAYER_MM = 0.05;
 const RESIN_LAYER_SECONDS = 9;
 const RESIN_START_SECONDS = 600;
 const RESIN_SUPPORT = 1.15;
+// Steun is luchtig geprint: zo'n 12% van de ruimte onder overhangen wordt materiaal.
+const SUPPORT_DENSITY = 0.12;
+
+/** Een model heeft 'veel steun' als de steun meer dan 10% van het printmateriaal is. */
+export const supportShare = (metrics) => ((metrics.support || 0) * SUPPORT_DENSITY) / Math.max(1, metrics.volume * 0.5);
 
 /**
- * @param metrics {volume (mm³), area (mm²), size [x, y, z] (mm)} van het model op 100%
+ * @param metrics {volume (mm³), area (mm²), size [x, y, z] (mm), support (mm³)} van het model op 100%
+ * @param factors correctie uit echte slicerwaarden (zie src/services/calibration.js); 1 = geen correctie
  * @returns per stuk: gewicht (g), printtijd (min) en geschaalde afmetingen (mm)
  */
-export function estimate(metrics, { material, quality, infill, scalePct }) {
+export function estimate(metrics, { material, quality, infill, scalePct }, factors = { weight: 1, time: 1 }) {
   const mat = MATERIALS[material];
   const s = scalePct / 100;
   const volume = metrics.volume * s ** 3;
   const area = metrics.area * s ** 2;
   const size = metrics.size.map((d) => d * s);
   const height = size[2];
+  const support = (metrics.support || 0) * s ** 3 * SUPPORT_DENSITY;
 
   let used; // mm³ materiaal
   let seconds;
@@ -80,13 +87,13 @@ export function estimate(metrics, { material, quality, infill, scalePct }) {
   } else {
     const q = QUALITIES[quality];
     const shell = Math.min(volume, area * SHELL_MM);
-    used = (shell + (volume - shell) * (infill / 100)) * WASTE;
+    used = (shell + (volume - shell) * (infill / 100) + support) * WASTE;
     seconds = used / q.flow + (height / q.layer) * FDM_LAYER_SECONDS + FDM_START_SECONDS;
   }
 
   return {
-    weightG: Math.max(0.1, Math.round((used / 1000) * mat.density * 10) / 10),
-    minutes: Math.max(1, Math.ceil(seconds / 60)),
+    weightG: Math.max(0.1, Math.round((used / 1000) * mat.density * factors.weight * 10) / 10),
+    minutes: Math.max(1, Math.ceil((seconds / 60) * factors.time)),
     size,
   };
 }
@@ -104,4 +111,26 @@ export function fits(size, build) {
   const a = [...size].sort((x, y) => y - x);
   const b = [...build].sort((x, y) => y - x);
   return a.every((d, i) => d <= b[i]);
+}
+
+// Verzenden: Printlocal koopt het label, de klant betaalt een vaste prijs per formaat.
+// Prijzen = label (MyParcel/Sendcloud, laagste staffel) + piektoeslag + verpakking, incl. btw,
+// afgerond (onderzoek december 2026, zie docs/onderzoek-verzenden.md). Jaarlijks controleren.
+export const SHIPPING = {
+  letterbox: { label: 'Brievenbuspakje', cents: 595 },
+  parcel: { label: 'Pakket', cents: 995 },
+};
+
+/**
+ * Welk formaat past: brievenbus als de print (gesorteerd L ≥ B ≥ H) met verpakking door
+ * de brievenbus kan (330 × 230 × 20 mm, tot 1 kg incl. doosje), anders een pakket
+ * (tot 100 × 50 × 50 cm en 10 kg). Bij meer stuks stapelen we in de hoogte.
+ * @returns 'letterbox', 'parcel' of null (alleen ophalen)
+ */
+export function shippingTier(size, weightG, quantity = 1) {
+  const [l, b, h] = [...size].sort((x, y) => y - x);
+  const stacked = h * quantity;
+  if (l <= 330 && b <= 230 && stacked <= 20 && weightG + 50 <= 1000) return 'letterbox';
+  if (l + 50 <= 1000 && b + 50 <= 500 && Math.min(stacked, l) + 50 <= 500 && weightG + 300 <= 10000) return 'parcel';
+  return null;
 }

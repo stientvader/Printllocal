@@ -420,6 +420,29 @@ fieldset:disabled .pill { opacity: 0.4; cursor: default; }
 .pills-tight .pill-plain > span { padding: 13px 4px; }
 .next-step .advanced { background: var(--paper); }
 
+.check.rights { align-items: flex-start; font-size: 14px; }
+.check.rights input { margin-top: 1px; }
+.hint-details summary { cursor: pointer; font-size: 13px; font-weight: 700; text-decoration: underline; text-underline-offset: 3px; }
+.hint-details p { margin-top: 6px; }
+
+/* Geschil: de twee verhalen en het gesprek met z'n drieën. */
+.statement { display: grid; gap: 8px; }
+.statement.is-mine { background: var(--pink-soft); }
+.dispute-log { list-style: none; padding: 0; margin: 0; display: grid; gap: 8px; }
+.dispute-log li { display: grid; gap: 2px; padding: 10px 14px; border-radius: 16px; border: var(--edge); background: var(--paper); }
+.dispute-log li strong { font-size: 13px; }
+.dispute-log time { font-size: 11px; color: var(--muted); }
+.dispute-log .from-admin { background: var(--sun-soft); }
+.dispute-log .from-me { background: var(--pink-soft); }
+.dispute-log .from-system { border-style: dashed; background: none; font-size: 14px; }
+.chat-inline { display: flex; gap: 8px; align-items: flex-end; margin-top: 10px; }
+.chat-inline textarea { flex: 1; }
+.slicer .row-3 label { font-weight: 650; }
+table.cal { width: 100%; border-collapse: collapse; font-size: 14px; }
+table.cal th, table.cal td { padding: 10px 12px; text-align: right; border-top: 1.5px solid var(--line); }
+table.cal th:first-child, table.cal td:first-child { text-align: left; }
+table.cal thead th { border-top: 0; font-weight: 750; }
+
 /* Advies bij het gekozen doel, en het inklapbare blok voor wie zelf wil kiezen. */
 .advice { padding: 12px 16px; border-radius: 16px; border: 1.5px dashed var(--pine); background: var(--sun-soft); font-size: 15px; font-weight: 600; }
 .advanced { border: var(--edge); border-radius: 18px; background: var(--paper); }

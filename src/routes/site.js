@@ -5,6 +5,7 @@ import { html, money, dateShort, monthYear } from '../html.js';
 import { layout, icon, avatar, rating, stars, providerCard, pageHead, citySelect, errorBox, emptyState, art } from '../views.js';
 import { requireUser } from '../services/auth.js';
 import { flash } from '../flash.js';
+import { openDisputeCount } from '../services/disputes.js';
 import { isCity, distanceKm } from '../cities.js';
 import { listProviders, getProvider, printersOf, materialsOf, reviewsOf } from '../services/providers.js';
 import { splitColors } from '../services/quotes.js';
@@ -82,7 +83,7 @@ router.get('/aanbieders/:id', (req, res, next) => {
           <span class="muted">${p.completed_count} ${p.completed_count === 1 ? 'opdracht' : 'opdrachten'} afgerond</span>
         </div>
         <span class="badge badge-${p.available ? 'ok' : 'muted'}">${p.available ? `Klaar in ± ${p.lead_time_days} werkdagen` : 'Tijdelijk niet beschikbaar'}</span>
-        <div class="meta">${[p.offers_pickup ? 'Ophalen' : '', p.offers_shipping ? `verzenden ${money(p.shipping_fee_cents)}` : ''].filter(Boolean).join(' of ').replace(/^v/, 'V')}</div>
+        <div class="meta">${[p.offers_pickup ? 'Ophalen' : '', p.offers_shipping ? 'verzenden' : ''].filter(Boolean).join(' of ').replace(/^v/, 'V')}</div>
         ${p.availability_note ? html`<p class="muted small">${p.availability_note}</p>` : ''}
       </div>
     </section>
@@ -133,6 +134,7 @@ function accountPage(req, res, error = '') {
       ${u.provider_id ? html`<li><a href="/bestellingen?rol=klant">${icon('list')} Mijn bestellingen</a></li>` : ''}
       <li><a href="/aanbieder${u.provider_id ? '/profiel' : ''}">${icon('printer')} ${u.provider_id ? 'Mijn aanbod' : 'Word aanbieder'}</a></li>
       ${u.provider_id ? html`<li><a href="/aanbieders/${u.provider_id}">${icon('user')} Mijn openbare profiel</a></li>` : ''}
+      ${u.is_admin ? html`<li><a href="/beheer">${icon('shield')} Beheer${openDisputeCount() ? html` <span class="badge-count">${openDisputeCount()}</span>` : ''}</a></li>` : ''}
     </ul>
 
     <section>

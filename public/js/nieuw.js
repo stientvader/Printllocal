@@ -43,7 +43,7 @@ async function useFile(file, token = null) {
   }
 
   state.file = file;
-  state.metrics = { volume: mesh.volume, area: mesh.area, size: mesh.size };
+  state.metrics = { volume: mesh.volume, area: mesh.area, size: mesh.size, support: mesh.support };
   state.token = token;
   el('fname').textContent = file.name;
   pick.hidden = true;

@@ -2,11 +2,12 @@ import { randomBytes } from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
-import { get, run, uploadDir } from './db.js';
+import { get, all, run, uploadDir } from './db.js';
 import { hashPassword } from './services/auth.js';
 import { createOrder, payOrder, performAction, addReview } from './services/orders.js';
 import { ensureConversation, addMessage } from './services/chat.js';
 import { createRequest, submitOffer } from './services/requests.js';
+import { recordSlicer } from './services/calibration.js';
 import { analyzeMesh } from '../shared/mesh.js';
 import { sampleStl } from './sample.js';
 
@@ -17,6 +18,7 @@ export const DEMO_PASSWORD = 'demo1234';
 export const DEMO_ACCOUNTS = [
   { email: 'klant@demo.nl', label: 'klant (Mila)' },
   { email: 'aanbieder@demo.nl', label: 'aanbieder (Sanne)' },
+  { email: 'beheer@demo.nl', label: 'beheerder (Printlocal)' },
 ];
 
 const PROVIDERS = [
@@ -101,9 +103,9 @@ function storeSampleModel(userId, filename) {
   const token = randomBytes(16).toString('hex');
   fs.writeFileSync(path.join(uploadDir, `${token}.stl`), file);
   run(
-    `INSERT INTO models (token, user_id, filename, format, size_bytes, triangles, volume_mm3, area_mm2, size_x, size_y, size_z)
-     VALUES (?, ?, ?, 'stl', ?, ?, ?, ?, ?, ?, ?)`,
-    token, userId, filename, file.length, mesh.triangles, mesh.volume, mesh.area, ...mesh.size,
+    `INSERT INTO models (token, user_id, filename, format, size_bytes, triangles, volume_mm3, area_mm2, size_x, size_y, size_z, support_mm3)
+     VALUES (?, ?, ?, 'stl', ?, ?, ?, ?, ?, ?, ?, ?)`,
+    token, userId, filename, file.length, mesh.triangles, mesh.volume, mesh.area, ...mesh.size, mesh.support,
   );
   return token;
 }
@@ -115,6 +117,8 @@ export async function seed() {
   const isDemo = (email) => DEMO_ACCOUNTS.some((a) => a.email === email);
   // Alleen de twee demo-accounts krijgen het bekende wachtwoord.
   const passwordFor = async (email) => (isDemo(email) ? demoHash : hashPassword(randomBytes(18).toString('base64url')));
+
+  run('INSERT INTO users (email, name, password_hash, is_admin) VALUES (?, ?, ?, 1)', 'beheer@demo.nl', 'Printlocal Beheer', demoHash);
 
   const users = {}; // voornaam -> { id }
   const providers = {}; // voornaam -> provider-id
@@ -151,7 +155,7 @@ export async function seed() {
       token: storeSampleModel(users[customer].id, filename), providerId, options: o,
       color: colorOf(providerId, o.material), delivery,
       address: delivery === 'shipping' ? `${customer} · Voorbeeldstraat 12 · 1234 AB Voorbeeldstad` : '',
-      note: extra.note ?? '',
+      note: extra.note ?? '', rights: true,
     });
     payOrder(created.reference, 'ideal');
     return created.id;
@@ -175,10 +179,16 @@ export async function seed() {
   for (const [customer, provider, filename, opts, days, stars, comment] of HISTORY) {
     const id = order(customer, provider, filename, opts);
     performAction(users[provider], id, 'accept');
-    performAction(users[provider], id, 'ship');
+    performAction(users[provider], id, 'ship', { tracking: `3SDEMO${String(id).padStart(7, '0')}` });
     performAction(users[customer], id, 'complete');
     addReview(users[customer], id, stars, comment);
     backdate(id, days);
+  }
+
+  // Een paar slicermetingen van afgeronde opdrachten, zodat het prijsmodel niet leeg begint.
+  for (const [i, o] of all(`SELECT * FROM orders WHERE status = 'completed' AND model_id IS NOT NULL ORDER BY id LIMIT 8`).entries()) {
+    const drift = [1.18, 1.1, 1.25, 1.05, 1.15, 1.3, 0.95, 1.2][i];
+    recordSlicer(o, { slicer_gram: String(Math.round(o.weight_g * drift)), slicer_uur: '0', slicer_min: String(Math.round(o.print_minutes * (drift + 0.08))) });
   }
 
   // De historie is 'gelezen'; alleen wat hierna komt telt als nieuw bericht.
@@ -187,8 +197,8 @@ export async function seed() {
   // Lopende bestellingen, zodat beide demo-accounts meteen iets te doen hebben.
   const shipped = order('Mila', 'Noor', 'sleutelhanger-initialen.stl', { aantal: 2 }, { delivery: 'shipping' });
   performAction(users.Noor, shipped, 'accept');
-  performAction(users.Noor, shipped, 'ship');
-  backdate(shipped, 4);
+  performAction(users.Noor, shipped, 'ship', { tracking: '3SNOOR0012345' });
+  backdate(shipped, 2);
 
   const printing = order('Mila', 'Sanne', 'tandwiel-keukenmachine.stl', { materiaal: 'PETG', vulling: 50, doel: 'stevig' }, { note: 'Het is een vervangend tandwiel voor mijn keukenmachine, dus het moet tegen een stootje kunnen.' });
   performAction(users.Sanne, printing, 'accept');

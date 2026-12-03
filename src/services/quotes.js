@@ -1,5 +1,6 @@
 import { all } from '../db.js';
-import { estimate, price, fits, matchingPurpose, MATERIALS, QUALITIES, INFILLS, LIMITS } from '../../shared/estimate.js';
+import { estimate, price, fits, matchingPurpose, supportShare, shippingTier, SHIPPING, MATERIALS, QUALITIES, INFILLS, LIMITS } from '../../shared/estimate.js';
+import { factorsFor } from './calibration.js';
 import { distanceKm } from '../cities.js';
 
 /** Fout met een melding die we zo aan de gebruiker mogen tonen. */
@@ -35,6 +36,7 @@ export const modelMetrics = (model) => ({
   volume: model.volume_mm3,
   area: model.area_mm2,
   size: [model.size_x, model.size_y, model.size_z],
+  support: model.support_mm3 || 0,
 });
 
 /** Meting die de browser zelf heeft gedaan; alleen voor de voorlopige prijs. */
@@ -42,9 +44,10 @@ export function parseClientMetrics(src) {
   const volume = Number(src?.volume);
   const area = Number(src?.area);
   const size = Array.isArray(src?.size) ? src.size.map(Number) : [];
+  const support = Math.max(0, Number(src?.support) || 0);
   const ok = (n) => Number.isFinite(n) && n > 0 && n < 1e12;
   if (!ok(volume) || !ok(area) || size.length !== 3 || !size.every(ok)) throw new ValidationError('Ongeldige meting.');
-  return { volume, area, size };
+  return { volume, area, size, support: Math.min(support, 1e12) };
 }
 
 export const splitColors = (colors) =>
@@ -64,9 +67,10 @@ const OFFER_SQL = `
  * (met providerId), zodat getoonde en afgerekende prijs nooit uiteen kunnen lopen.
  */
 export function getOffers(metrics, options, { city = '', sort = 'prijs', providerId = null, includePaused = false, delivery = '' } = {}) {
-  const est = estimate(metrics, options);
+  const est = estimate(metrics, options, factorsFor(options.material, supportShare(metrics) > 0.1));
   const tech = MATERIALS[options.material].tech;
   const totalMinutes = est.minutes * options.quantity;
+  const tier = shippingTier(est.size, est.weightG * options.quantity, options.quantity);
 
   let rows = all(OFFER_SQL, options.material).filter((p) => p.available || includePaused);
   // Met een gekozen levering tellen alleen aanbieders mee die dat doen.
@@ -96,8 +100,9 @@ export function getOffers(metrics, options, { city = '', sort = 'prijs', provide
       // Opgegeven levertijd plus een dag per 16 printuren.
       leadDays: p.lead_time_days + Math.floor(totalMinutes / (16 * 60)),
       pickup: !!p.offers_pickup,
-      shipping: !!p.offers_shipping,
-      shippingFeeCents: p.shipping_fee_cents,
+      shipping: !!p.offers_shipping && !!tier,
+      shippingFeeCents: tier ? SHIPPING[tier].cents : 0,
+      shippingLabel: tier ? SHIPPING[tier].label : '',
       colors: splitColors(p.colors),
       printerName: printers[0].name,
       ...price(est, options.quantity, {
@@ -119,5 +124,5 @@ export function getOffers(metrics, options, { city = '', sort = 'prijs', provide
   };
   offers.sort(by[sort] || by.prijs);
 
-  return { estimate: est, totalMinutes, totalWeightG: est.weightG * options.quantity, offers, tooLarge };
+  return { estimate: est, totalMinutes, totalWeightG: est.weightG * options.quantity, offers, tooLarge, shippingTier: tier };
 }

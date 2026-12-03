@@ -160,9 +160,9 @@ router.post('/api/modellen', rawBody({ type: () => true, limit: config.maxUpload
   const token = randomBytes(16).toString('hex');
   await fs.writeFile(path.join(uploadDir, `${token}.${mesh.format}`), req.body);
   run(
-    `INSERT INTO models (token, user_id, filename, format, size_bytes, triangles, volume_mm3, area_mm2, size_x, size_y, size_z)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-    token, req.user?.id ?? null, filename, mesh.format, req.body.length, mesh.triangles, mesh.volume, mesh.area, ...mesh.size,
+    `INSERT INTO models (token, user_id, filename, format, size_bytes, triangles, volume_mm3, area_mm2, size_x, size_y, size_z, support_mm3)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+    token, req.user?.id ?? null, filename, mesh.format, req.body.length, mesh.triangles, mesh.volume, mesh.area, ...mesh.size, mesh.support,
   );
   res.status(201).json({ token });
 });

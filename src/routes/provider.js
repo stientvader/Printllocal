@@ -206,7 +206,7 @@ router.get('/aanbieder/profiel', (req, res) => {
         <label>Levertijd in werkdagen<input type="number" name="levertijd" value="${p.lead_time_days}" required min="1" max="30" inputmode="numeric"></label>
         <label class="check"><input type="checkbox" name="ophalen" value="1"${checked(p.offers_pickup)}> Klanten kunnen ophalen in ${p.city}</label>
         <label class="check"><input type="checkbox" name="verzenden" value="1"${checked(p.offers_shipping)}> Ik verzend ook</label>
-        <label>Verzendkosten (€)<input name="verzendkosten" value="${euroValue(p.shipping_fee_cents)}" required inputmode="decimal"></label>
+        <p class="hint">Verzenden: Printlocal regelt en betaalt het label. Jij pakt in en brengt het naar een afgiftepunt.</p>
         <label>Opmerking op je profiel <span class="muted">(optioneel)</span>
           <input name="opmerking" value="${p.availability_note}" maxlength="140" placeholder="Bijv. ik print vooral in het weekend"></label>
         <button class="btn btn-primary">Opslaan</button>
@@ -240,12 +240,11 @@ router.post('/aanbieder/tarieven', settingsAction((req, id) => {
   if (!pickup && !shipping) throw new ValidationError('Kies minstens één manier van leveren: ophalen of verzenden.');
   run(
     `UPDATE providers SET hourly_rate_cents = ?, startup_fee_cents = ?, lead_time_days = ?, offers_pickup = ?,
-            offers_shipping = ?, shipping_fee_cents = ?, availability_note = ? WHERE id = ?`,
+            offers_shipping = ?, availability_note = ? WHERE id = ?`,
     euros(b.uurtarief, 'Het uurtarief', 0, 50),
     euros(b.starttarief, 'Het starttarief', 0, 100),
     int(b.levertijd, 'De levertijd', 1, 30),
     pickup, shipping,
-    euros(b.verzendkosten, 'De verzendkosten', 0, 100),
     text(b.opmerking, 'De opmerking', { max: 140 }),
     id,
   );

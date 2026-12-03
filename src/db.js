@@ -175,6 +175,34 @@ CREATE TABLE IF NOT EXISTS attachments (
   created_at TEXT NOT NULL DEFAULT (datetime('now'))
 );
 
+-- Geschil: klant en aanbieder komen er niet uit, Printlocal beslist.
+CREATE TABLE IF NOT EXISTS disputes (
+  id INTEGER PRIMARY KEY,
+  order_id INTEGER NOT NULL REFERENCES orders(id),
+  opened_by INTEGER NOT NULL REFERENCES users(id),
+  customer_statement TEXT NOT NULL DEFAULT '',
+  provider_statement TEXT NOT NULL DEFAULT '',
+  customer_submitted_at TEXT,
+  provider_submitted_at TEXT,
+  deadline TEXT NOT NULL,
+  status TEXT NOT NULL DEFAULT 'open' CHECK (status IN ('open', 'resolved')),
+  decision TEXT CHECK (decision IN ('reprint', 'refund', 'partial', 'reject')),
+  refund_cents INTEGER NOT NULL DEFAULT 0,
+  decision_note TEXT NOT NULL DEFAULT '',
+  decided_by INTEGER REFERENCES users(id),
+  decided_at TEXT,
+  created_at TEXT NOT NULL DEFAULT (datetime('now'))
+);
+CREATE INDEX IF NOT EXISTS disputes_order ON disputes (order_id);
+
+CREATE TABLE IF NOT EXISTS dispute_messages (
+  id INTEGER PRIMARY KEY,
+  dispute_id INTEGER NOT NULL REFERENCES disputes(id),
+  user_id INTEGER REFERENCES users(id),     -- NULL = automatisch bericht
+  body TEXT NOT NULL,
+  created_at TEXT NOT NULL DEFAULT (datetime('now'))
+);
+
 -- Voorstel van de aanbieder om een bestelling in een ander materiaal te printen.
 CREATE TABLE IF NOT EXISTS proposals (
   id INTEGER PRIMARY KEY,
@@ -238,6 +266,24 @@ addColumn('orders', 'purpose', "TEXT NOT NULL DEFAULT ''");
 addColumn('orders', 'request_id', 'INTEGER');
 addColumn('orders', 'brief', "TEXT NOT NULL DEFAULT '{}'");
 addColumn('messages', 'request_id', 'INTEGER');
+addColumn('users', 'is_admin', 'INTEGER NOT NULL DEFAULT 0');
+addColumn('models', 'support_mm3', 'REAL NOT NULL DEFAULT 0');
+db.exec(`CREATE TABLE IF NOT EXISTS calibration_samples (
+  id INTEGER PRIMARY KEY,
+  order_id INTEGER NOT NULL UNIQUE REFERENCES orders(id),
+  provider_id INTEGER NOT NULL REFERENCES providers(id),
+  material TEXT NOT NULL,
+  has_support INTEGER NOT NULL,
+  est_weight_g REAL NOT NULL,     -- schatting zonder correctie, voor alle stuks samen
+  act_weight_g REAL NOT NULL,     -- volgens de slicer van de aanbieder
+  est_minutes REAL NOT NULL,
+  act_minutes REAL NOT NULL,
+  created_at TEXT NOT NULL DEFAULT (datetime('now'))
+)`);
+addColumn('orders', 'tracking_code', "TEXT NOT NULL DEFAULT ''");
+addColumn('orders', 'handed_over_at', 'TEXT');
+addColumn('orders', 'problem_at', 'TEXT');
+addColumn('orders', 'rights_confirmed', 'INTEGER NOT NULL DEFAULT 0');
 
 // Een bestelling uit een aanvraag kan zonder 3D-bestand zijn. In oudere databases is
 // orders.model_id nog verplicht; SQLite kan dat alleen aanpassen door de tabel opnieuw op te bouwen.

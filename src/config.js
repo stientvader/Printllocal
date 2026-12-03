@@ -14,4 +14,6 @@ export const config = {
   // Commissie die het platform inhoudt op de printprijs (niet op verzendkosten).
   platformFeePct: 10,
   maxUploadBytes: 50 * 1024 * 1024,
+  // Beheerders (beslissen over geschillen): komma-gescheiden e-mailadressen.
+  adminEmails: String(process.env.ADMIN_EMAILS || '').split(',').map((e) => e.trim().toLowerCase()).filter(Boolean),
 };

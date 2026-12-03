@@ -8,7 +8,7 @@ import { flash } from '../flash.js';
 import { getOffers, parseOptions, optionsQuery, modelMetrics, ValidationError } from '../services/quotes.js';
 import {
   createOrder, payOrder, getOrderFor, ordersAsCustomer, ordersAsProvider, allowedActions, performAction,
-  addReview, reviewForOrder, orderEvents, AUTO_COMPLETE_DAYS, openProposal, proposalChoices, createProposal, answerProposal, withdrawProposal,
+  addReview, reviewForOrder, orderEvents, releaseText, openDispute, openProposal, proposalChoices, createProposal, answerProposal, withdrawProposal,
 } from '../services/orders.js';
 import { paymentByReference, openPayment } from '../services/payments.js';
 import { MATERIALS, QUALITIES, INFILLS, PURPOSES } from '../../shared/estimate.js';
@@ -16,6 +16,8 @@ import { modelPath } from './print.js';
 import { photoPicker, detailFields, photoStrip, briefBlock, open } from '../briefviews.js';
 import { attachmentsOf } from '../services/briefs.js';
 import { requestsOfCustomer } from '../services/requests.js';
+import { canOpenDispute, STATEMENT_HOURS } from '../services/disputes.js';
+import { recordSlicer, sampleFor } from '../services/calibration.js';
 
 export const router = Router();
 router.use(['/bestellen', '/betalen', '/bestellingen'], requireUser);
@@ -102,7 +104,7 @@ function checkoutPage(req, res, ctx, { error = '', values = {} } = {}) {
             : ''}
           ${offer.shipping
             ? html`<label class="pill"><input type="radio" name="levering" value="shipping" data-fee="${offer.shippingFeeCents}"${checked(delivery === 'shipping')}>
-                <span><strong>Verzenden</strong><small>+ ${money(offer.shippingFeeCents)}</small></span></label>`
+                <span><strong>Verzenden</strong><small>${offer.shippingLabel} · + ${money(offer.shippingFeeCents)}</small></span></label>`
             : ''}
         </div>
       </fieldset>
@@ -128,6 +130,12 @@ function checkoutPage(req, res, ctx, { error = '', values = {} } = {}) {
         </dl>
       </section>
 
+      <label class="check rights"><input type="checkbox" name="rechten" value="1" required${checked(values.rechten === '1')}>
+        <span>Ik mag dit model laten printen: het is mijn eigen ontwerp, of de licentie staat betaald printen door een ander toe.</span></label>
+      <details class="hint-details"><summary>Wat betekent dit?</summary>
+        <p class="hint">Op sites als MakerWorld, Printables en Thingiverse staat bij elk model een licentie. Staat er "NC" of "niet commercieel", dan mag het alleen voor eigen gebruik geprint worden, niet tegen betaling door iemand anders. Twijfel je? Kies een model met een licentie zonder "NC", of vraag de maker om toestemming.</p>
+      </details>
+
       <button class="btn btn-accent btn-large btn-block">Naar betalen</button>
       <p class="muted small center">${icon('shield')} Je betaling staat vast tot je de print hebt.</p>
     </form>`;
@@ -151,7 +159,7 @@ router.post('/bestellen', (req, res) => {
     ctx = loadCheckout(b);
     const order = createOrder(req.user, {
       token: b.model, providerId: ctx.offer.providerId, options: ctx.options,
-      color: b.kleur, delivery: b.levering, address: b.adres, note: b.opmerking, details: b, photos: b.foto,
+      color: b.kleur, delivery: b.levering, address: b.adres, note: b.opmerking, details: b, photos: b.foto, rights: b.rechten === '1',
     });
     res.redirect(303, order.checkoutUrl);
   } catch (err) {
@@ -291,10 +299,16 @@ function nextStep(o, review) {
     paid: cust
       ? `${o.provider_name} bekijkt nu je bestand. Bij een ja is je print over ± ${o.provider_lead_days} werkdagen klaar, bij een nee krijg je je geld terug.`
       : 'Nieuwe opdracht. Controleer het bestand voordat je accepteert.',
-    printing: cust ? `${o.provider_name} is je print aan het maken.` : 'Klaar? Lever op: steun verwijderd, geen draadjes, klaar voor gebruik.',
+    printing: cust
+      ? o.problem_at ? `${o.provider_name} lost het probleem op.` : `${o.provider_name} is je print aan het maken.`
+      : o.problem_at ? 'De klant meldde een probleem (zie de berichten). Los het op en lever opnieuw op.' : 'Klaar? Lever op: steun verwijderd, geen draadjes, klaar voor gebruik.',
     shipped: cust
-      ? o.delivery === 'pickup' ? `Je print ligt klaar in ${o.provider_city}. Spreek via berichten af wanneer je hem ophaalt.` : 'Je print is onderweg.'
-      : `Na de bevestiging van ${o.customer_name} krijg je ${money(o.payout_cents)}. Zonder reactie gebeurt dat na ${AUTO_COMPLETE_DAYS} dagen vanzelf.`,
+      ? o.delivery === 'pickup'
+        ? o.handed_over_at ? `Opgehaald. Klopt alles? Bevestig het hieronder; anders gaat de betaling ${releaseText(o)} vanzelf naar ${o.provider_name}.` : `Je print ligt klaar in ${o.provider_city}. Spreek via berichten af wanneer je hem ophaalt.`
+        : html`Je print is onderweg${o.tracking_code ? html` · track & trace <strong>${o.tracking_code}</strong>` : ''}. Zonder reactie gaat de betaling ${releaseText(o)} vanzelf naar ${o.provider_name}.`
+      : o.delivery === 'pickup' && !o.handed_over_at
+        ? `Meld hieronder wanneer ${o.customer_name} de print heeft opgehaald. ${RELEASE_TEXT_PICKUP}`
+        : `Na de bevestiging van ${o.customer_name} krijg je ${money(o.payout_cents)}, of anders automatisch ${releaseText(o)}.`,
     completed: `Afgerond. ${money(o.payout_cents)} is aan je uitbetaald.`,
     cancelled: o.paid_at ? 'Geannuleerd. Het bedrag is teruggestort.' : 'Geannuleerd.',
   }[o.status];
@@ -305,16 +319,29 @@ function nextStep(o, review) {
     <p>${text}</p>
     ${photoStrip(problemPhotos)}
     ${pay ? html`<a class="btn btn-accent btn-block" href="/betalen/${pay.reference}">Betalen · ${money(o.total_cents)}</a>` : ''}
-    ${can.includes('accept') ? actionButton(o, 'accept', 'Accepteren') : ''}
+    ${can.includes('accept')
+      ? html`<form method="post" action="/bestellingen/${o.id}/actie" class="form">
+          <input type="hidden" name="actie" value="accept">
+          ${o.model_token && !o.request_id ? slicerFields(o) : ''}
+          <button class="btn btn-primary btn-block">Accepteren</button>
+        </form>`
+      : ''}
     ${can.includes('decline') ? actionButton(o, 'decline', 'Afwijzen', '', 'Deze opdracht afwijzen? De klant krijgt het bedrag terug.') : ''}
     ${can.includes('ship')
       ? html`<form method="post" action="/bestellingen/${o.id}/actie" class="form">
           <input type="hidden" name="actie" value="ship">
           ${photoPicker('Foto van de print', 'De klant ziet wat er komt, en jij hebt bewijs als er iets misgaat.')}
+          ${o.delivery === 'shipping' ? html`<label>Track & trace-code<input name="tracking" required minlength="6" maxlength="40" autocomplete="off" placeholder="Bijv. 3SABCD1234567"></label>` : ''}
           <label>Bericht <span class="muted">(optioneel)</span>
-            <input name="toelichting" maxlength="1000" placeholder="${o.delivery === 'pickup' ? 'Bijv. vanavond na zessen ben ik thuis' : 'Bijv. de track & trace-code'}"></label>
+            <input name="toelichting" maxlength="1000" placeholder="${o.delivery === 'pickup' ? 'Bijv. vanavond na zessen ben ik thuis' : 'Bijv. het pakje komt morgen'}"></label>
           <button class="btn btn-primary btn-block">${o.delivery === 'pickup' ? 'Ligt klaar om op te halen' : 'Is verzonden'}</button>
         </form>`
+      : ''}
+    ${can.includes('handover') ? actionButton(o, 'handover', 'Is opgehaald') : ''}
+    ${!cust && o.status === 'printing' && o.model_token && !o.request_id && !sampleFor(o.id)
+      ? html`<details class="advanced"><summary>Slicerwaarden doorgeven</summary>
+          <form method="post" action="/bestellingen/${o.id}/slicer" class="form">${slicerFields(o)}<button class="btn btn-block">Doorgeven</button></form>
+        </details>`
       : ''}
     ${can.includes('complete') ? html`${photoStrip(attachmentsOf({ orderId: o.id }, 'delivery'))}${actionButton(o, 'complete', 'Ik heb mijn print en het klopt', 'btn-accent', `Hiermee krijgt ${o.provider_name} je betaling. Doorgaan?`)}` : ''}
     ${can.includes('problem')
@@ -330,7 +357,41 @@ function nextStep(o, review) {
           </form>
         </details>`
       : ''}
+    ${disputeBlock(o)}
   </section>`;
+}
+
+const RELEASE_TEXT_PICKUP = 'Vanaf dan heeft de klant 48 uur om te reageren; daarna word je automatisch betaald.';
+
+/** Velden voor wat de slicer van de aanbieder zegt; daarmee leert het prijsmodel. */
+const slicerFields = (o) => html`
+  <fieldset class="slicer">
+    <legend>Wat zegt je slicer? <span class="muted">(optioneel, voor alle ${o.quantity} stuks)</span></legend>
+    <div class="row-3">
+      <label>Gram<input name="slicer_gram" inputmode="decimal" placeholder="${Math.round(o.weight_g)}"></label>
+      <label>Uur<input name="slicer_uur" inputmode="numeric" placeholder="${Math.floor(o.print_minutes / 60)}"></label>
+      <label>Min<input name="slicer_min" inputmode="numeric" placeholder="${o.print_minutes % 60}"></label>
+    </div>
+    <span class="hint">Hiermee worden de prijzen eerlijker: het model leert van elke opdracht.</span>
+  </fieldset>`;
+
+/** Geschil: lopend (link) of te openen (formulier met je eigen verhaal). */
+function disputeBlock(o) {
+  const open = openDispute(o.id);
+  if (open) {
+    return html`<a class="btn btn-block" href="/geschillen/${open.id}">${icon('chat')} Printlocal beslist: bekijk het geschil</a>`;
+  }
+  if (!canOpenDispute(o)) return '';
+  return html`<details class="advanced">
+    <summary>Komen jullie er niet uit? Laat Printlocal beslissen</summary>
+    <form method="post" action="/bestellingen/${o.id}/geschil" class="form">
+      <p class="hint">Jij en ${o.role === 'customer' ? o.provider_name : o.customer_name} doen allebei los van elkaar je verhaal, binnen ${STATEMENT_HOURS} uur. Daarna beslist Printlocal: opnieuw printen, (deels) geld terug of de klacht afwijzen. Tot dan staat de betaling vast.</p>
+      <label>Jouw kant van het verhaal
+        <textarea name="verhaal" rows="4" maxlength="2000" required minlength="20"></textarea></label>
+      ${photoPicker('Foto\'s')}
+      <button class="btn btn-block" data-confirm="Printlocal laten beslissen? Dit kun je niet terugdraaien.">Printlocal laten beslissen</button>
+    </form>
+  </details>`;
 }
 
 const cancelLink = (o) =>
@@ -484,10 +545,28 @@ router.get('/bestellingen/:id', (req, res, next) => {
   orderPage(req, res, order);
 });
 
+router.post('/bestellingen/:id/slicer', (req, res, next) => {
+  const id = Number(req.params.id);
+  const order = getOrderFor(req.user, id);
+  if (!order || order.role !== 'provider') return next();
+  try {
+    if (recordSlicer(order, req.body, { required: true })) flash(res, 'Dank je! Het prijsmodel leert hiervan.');
+  } catch (err) {
+    if (!(err instanceof ValidationError)) throw err;
+    flash(res, err.message, 'error');
+  }
+  res.redirect(303, `/bestellingen/${id}`);
+});
+
 router.post('/bestellingen/:id/actie', (req, res) => {
   const id = Number(req.params.id);
   try {
-    performAction(req.user, id, String(req.body.actie), { photos: req.body.foto, note: req.body.toelichting, reason: req.body.reden });
+    const actie = String(req.body.actie);
+    if (actie === 'accept') {
+      const order = getOrderFor(req.user, id);
+      if (order?.role === 'provider' && order.status === 'paid') recordSlicer(order, req.body);
+    }
+    performAction(req.user, id, actie, { photos: req.body.foto, note: req.body.toelichting, reason: req.body.reden, tracking: req.body.tracking });
   } catch (err) {
     if (!(err instanceof ValidationError)) throw err;
     flash(res, err.message, 'error');

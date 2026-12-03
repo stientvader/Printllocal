@@ -99,7 +99,7 @@ export function copyRequestAttachments(requestId, orderId) {
 
 export const attachmentsOf = ({ orderId = null, requestId = null }, kind = null) =>
   all(
-    `SELECT token, kind FROM attachments
+    `SELECT token, kind, user_id FROM attachments
       WHERE ${orderId ? 'order_id = ?' : 'request_id = ?'} ${kind ? 'AND kind = ?' : ''} ORDER BY id`,
     ...[orderId ?? requestId, ...(kind ? [kind] : [])],
   );

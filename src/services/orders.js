@@ -66,7 +66,7 @@ export const ordersAsProvider = (providerId) =>
  * Maakt de bestelling aan. De prijs wordt hier opnieuw berekend uit de meting
  * die de server zelf van het bestand heeft gedaan; niets uit de browser telt mee.
  */
-export function createOrder(user, { token, providerId, options, color, delivery, address, note, details = {}, photos = [] }) {
+export function createOrder(user, { token, providerId, options, color, delivery, address, note, details = {}, photos = [], rights = false }) {
   const model = get('SELECT * FROM models WHERE token = ?', String(token));
   if (!model) throw new ValidationError('Dit model is niet (meer) beschikbaar. Upload het opnieuw.');
 
@@ -84,6 +84,9 @@ export function createOrder(user, { token, providerId, options, color, delivery,
   address = delivery === 'shipping' ? String(address || '').trim().slice(0, 300) : '';
   if (delivery === 'shipping' && address.length < 10) throw new ValidationError('Vul een volledig verzendadres in.');
 
+  // Veel modellen op MakerWorld, Printables en Thingiverse mogen niet tegen betaling door een ander
+  // geprint worden. De klant verklaart dat het wel mag; zo ligt de verantwoordelijkheid bij hem.
+  if (!rights) throw new ValidationError('Bevestig dat je dit model mag laten printen.');
   const brief = parseBrief(details);
   const shippingCents = delivery === 'shipping' ? offer.shippingFeeCents : 0;
   const totalCents = offer.printCents + shippingCents;
@@ -92,9 +95,9 @@ export function createOrder(user, { token, providerId, options, color, delivery,
   return tx(() => {
     const id = run(
       `INSERT INTO orders (model_id, customer_id, provider_id, printer_name, material, color, quality, infill, scale_pct,
-                           quantity, purpose, brief, weight_g, print_minutes, material_cents, machine_cents, startup_cents, shipping_cents,
+                           quantity, purpose, brief, rights_confirmed, weight_g, print_minutes, material_cents, machine_cents, startup_cents, shipping_cents,
                            total_cents, fee_cents, payout_cents, delivery, address, note)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       model.id, user.id, offer.providerId, offer.printerName, options.material, color, options.quality, options.infill,
       options.scalePct, options.quantity, options.purpose || '', JSON.stringify(brief), quote.totalWeightG, quote.totalMinutes, offer.materialCents, offer.machineCents,
       offer.startupCents, shippingCents, totalCents, feeCents, totalCents - feeCents, delivery, address,
@@ -144,7 +147,7 @@ export function payOrder(reference, method) {
   });
 }
 
-function notify(order, actorId, body) {
+export function notify(order, actorId, body) {
   addMessage(ensureConversation(order.customer_id, order.provider_id), null, body, { orderId: order.id, actorId });
 }
 
@@ -163,7 +166,12 @@ const ACTIONS = {
   },
   ship: {
     role: 'provider', from: ['printing'], to: 'shipped', stamp: 'shipped_at',
-    text: (o) => (o.delivery === 'pickup' ? `Bestelling #${o.id} ligt klaar in ${o.provider_city}` : `Bestelling #${o.id} verzonden`),
+    text: (o, extra) => (o.delivery === 'pickup' ? `Bestelling #${o.id} ligt klaar in ${o.provider_city}` : `Bestelling #${o.id} verzonden · track & trace ${extra.tracking}`),
+  },
+  // Ophalen: de aanbieder meldt dat hij de print heeft overhandigd. Vanaf dan loopt de termijn van 48 uur.
+  handover: {
+    role: 'provider', from: ['shipped'], to: null, stamp: 'handed_over_at', delivery: 'pickup',
+    text: (o) => `Bestelling #${o.id} opgehaald`,
   },
   complete: {
     role: 'customer', from: ['shipped'], to: 'completed', stamp: 'completed_at',
@@ -171,17 +179,37 @@ const ACTIONS = {
   },
   // De klant is niet tevreden: de bestelling gaat terug naar de aanbieder en de betaling blijft vaststaan.
   problem: {
-    role: 'customer', from: ['shipped'], to: 'printing', stamp: 'accepted_at',
+    role: 'customer', from: ['shipped'], to: 'printing', stamp: 'problem_at',
     text: (o, extra) => `Probleem gemeld bij bestelling #${o.id}: “${extra.reason}”`,
   },
 };
 
-/** Na zoveel dagen zonder reactie van de klant geldt de bestelling als ontvangen. */
-export const AUTO_COMPLETE_DAYS = 7;
+// Zonder reactie van de klant geldt een bestelling als ontvangen en wordt de aanbieder uitbetaald:
+// bij ophalen 48 uur na de overhandiging, bij verzenden 5 dagen na verzending (1–2 dagen
+// bezorgen plus 48 uur om te reageren). Een open geschil houdt de uitbetaling tegen.
+export const RELEASE = { pickupHours: 48, shippingDays: 5 };
+
+export const releaseText = (order) =>
+  order.delivery === 'pickup'
+    ? `${RELEASE.pickupHours} uur na het ophalen`
+    : `${RELEASE.shippingDays} dagen na verzending`;
+
+const TRACKING = /^[A-Za-z0-9-]{6,40}$/;
+
+/** Het open geschil van een bestelling, als dat er is. */
+export const openDispute = (orderId) => get(`SELECT * FROM disputes WHERE order_id = ? AND status = 'open'`, orderId);
 
 /** Welke acties mag deze gebruiker nu op de bestelling doen? */
 export const allowedActions = (order) =>
-  Object.keys(ACTIONS).filter((name) => ACTIONS[name].role === order.role && ACTIONS[name].from.includes(order.status));
+  openDispute(order.id)
+    ? []
+    : Object.keys(ACTIONS).filter((name) => {
+        const a = ACTIONS[name];
+        if (a.role !== order.role || !a.from.includes(order.status)) return false;
+        if (a.delivery && a.delivery !== order.delivery) return false;
+        if (name === 'handover' && order.handed_over_at) return false;
+        return true;
+      });
 
 /** @param extra bij 'ship': { photos, note }; bij 'problem': { reason, photos } */
 export function performAction(user, orderId, name, extra = {}) {
@@ -194,12 +222,19 @@ export function performAction(user, orderId, name, extra = {}) {
       extra.reason = String(extra.reason ?? '').trim().slice(0, 500);
       if (extra.reason.length < 10) throw new ValidationError('Beschrijf kort wat er niet klopt.');
     }
+    if (name === 'ship' && order.delivery === 'shipping') {
+      extra.tracking = String(extra.tracking ?? '').trim().replace(/\s+/g, '');
+      if (!TRACKING.test(extra.tracking)) throw new ValidationError('Vul de track & trace-code van het pakket in.');
+    }
 
     // De statuscontrole in de WHERE voorkomt dat twee gelijktijdige acties elkaar overschrijven.
     const changed = run(
-      `UPDATE orders SET status = ?, ${action.stamp} = datetime('now') WHERE id = ? AND status = ?`,
+      `UPDATE orders SET status = COALESCE(?, status), ${action.stamp} = datetime('now') WHERE id = ? AND status = ?`,
       action.to, order.id, order.status,
     ).changes;
+    if (name === 'ship') {
+      run(`UPDATE orders SET tracking_code = ?, handed_over_at = NULL WHERE id = ?`, extra.tracking || '', order.id);
+    }
     if (!changed) throw new ValidationError('Deze actie kan nu niet (meer).');
 
     // Een openstaand materiaalvoorstel vervalt zodra de bestelling verder gaat of stopt.
@@ -351,12 +386,16 @@ export function withdrawProposal(user, orderId) {
  */
 export function autoComplete() {
   const due = all(
-    `${ORDER_SQL} WHERE o.status = 'shipped' AND o.shipped_at <= datetime('now', ?)`,
-    `-${AUTO_COMPLETE_DAYS} days`,
+    `${ORDER_SQL}
+      WHERE o.status = 'shipped'
+        AND NOT EXISTS (SELECT 1 FROM disputes d WHERE d.order_id = o.id AND d.status = 'open')
+        AND ((o.delivery = 'pickup' AND o.handed_over_at <= datetime('now', ?))
+          OR (o.delivery = 'shipping' AND o.shipped_at <= datetime('now', ?)))`,
+    `-${RELEASE.pickupHours} hours`, `-${RELEASE.shippingDays} days`,
   );
   for (const order of due) {
     const done = run(`UPDATE orders SET status = 'completed', completed_at = datetime('now') WHERE id = ? AND status = 'shipped'`, order.id).changes;
-    if (done) notify(order, null, `Bestelling #${order.id} automatisch afgerond na ${AUTO_COMPLETE_DAYS} dagen`);
+    if (done) notify(order, null, `Bestelling #${order.id} afgerond: geen reactie binnen ${releaseText(order)}`);
   }
   return due.length;
 }

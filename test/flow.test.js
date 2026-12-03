@@ -126,7 +126,7 @@ test('offerte: prijs volgt de formule en is gelijk voor browser- en servermeting
 
   // Met "verzenden" staat de prijs er inclusief verzendkosten.
   const shipped = await (await guest.post('/api/offertes', { json: { ...OPTIONS, levering: 'shipping', model: ctx.token } })).json();
-  const inclusive = new Intl.NumberFormat('nl-NL', { style: 'currency', currency: 'EUR' }).format((ctx.expected.printCents + 695) / 100);
+  const inclusive = new Intl.NumberFormat('nl-NL', { style: 'currency', currency: 'EUR' }).format((ctx.expected.printCents + 595) / 100);
   assert.ok(shipped.html.includes(inclusive) && shipped.title.includes(inclusive), `verwacht ${inclusive} inclusief verzenden`);
 
   // Te groot voor de printer (54 mm × 5 = 270 mm > 250 mm).
@@ -151,7 +151,7 @@ test('afrekenen vereist inloggen en komt daarna terug op dezelfde plek', async (
 });
 
 test('bestellen: server rekent de prijs zelf uit; ongeldige keuzes worden geweigerd', async () => {
-  const form = { ...OPTIONS, model: ctx.token, aanbieder: ctx.providerId, kleur: 'zwart', levering: 'shipping', adres: 'Karin Klant, Dorpsstraat 1, 1234 AB Utrecht', opmerking: '<b>Graag stevig</b>' };
+  const form = { ...OPTIONS, model: ctx.token, aanbieder: ctx.providerId, kleur: 'zwart', levering: 'shipping', adres: 'Karin Klant, Dorpsstraat 1, 1234 AB Utrecht', opmerking: '<b>Graag stevig</b>', rechten: '1' };
 
   assert.equal((await customer.post('/bestellen', { form: { ...form, kleur: 'goud' } })).status, 400);
   assert.equal((await customer.post('/bestellen', { form: { ...form, adres: '' } })).status, 400);
@@ -167,7 +167,7 @@ test('bestellen: server rekent de prijs zelf uit; ongeldige keuzes worden geweig
   ctx.orderId = order.id;
   assert.equal(order.status, 'awaiting_payment');
   assert.equal(order.material_cents + order.machine_cents + order.startup_cents, ctx.expected.printCents);
-  assert.equal(order.total_cents, ctx.expected.printCents + 695);
+  assert.equal(order.total_cents, ctx.expected.printCents + 595, 'vaste prijs brievenbuspakje');
   assert.equal(order.fee_cents, Math.round(ctx.expected.printCents * 0.1));
   assert.equal(order.payout_cents, order.total_cents - order.fee_cents);
 });
@@ -223,8 +223,12 @@ test('aanbieder: bestand downloaden, accepteren en verzenden; rollen worden afge
   assert.equal(get('SELECT status FROM orders').status, 'printing');
   await act(customer, 'cancel'); // annuleren kan niet meer als er geprint wordt
   assert.equal(get('SELECT status FROM orders').status, 'printing');
-  await act(provider, 'ship');
+  await provider.post(`/bestellingen/${id}/actie`, { form: { actie: 'ship', tracking: '' } });
+  assert.equal(get('SELECT status FROM orders').status, 'printing', 'verzenden zonder track & trace kan niet');
+  await provider.post(`/bestellingen/${id}/actie`, { form: { actie: 'ship', tracking: '3S ABCD 1234567' } });
   assert.equal(get('SELECT status FROM orders').status, 'shipped');
+  assert.equal(get('SELECT tracking_code FROM orders').tracking_code, '3SABCD1234567');
+  assert.ok((await (await customer.get(`/bestellingen/${id}`)).text()).includes('3SABCD1234567'));
 });
 
 test('beoordelen kan pas na ontvangst, en maar één keer', async () => {
@@ -267,7 +271,7 @@ test('berichten: beide kanten lezen en schrijven, inhoud wordt ge-escapet', asyn
 });
 
 test('annuleren vóór acceptatie stort de betaling terug', async () => {
-  const form = { ...OPTIONS, aantal: '1', model: ctx.token, aanbieder: ctx.providerId, kleur: 'wit', levering: 'pickup' };
+  const form = { ...OPTIONS, aantal: '1', model: ctx.token, aanbieder: ctx.providerId, kleur: 'wit', levering: 'pickup', rechten: '1' };
   const payUrl = (await outsider.post('/bestellen', { form })).headers.get('location');
   await outsider.post(payUrl, { form: { methode: 'creditcard' } });
   const id = get('SELECT MAX(id) AS id FROM orders').id;
@@ -283,7 +287,7 @@ test('gepauzeerde aanbieder krijgt geen nieuwe bestellingen', async () => {
   assert.ok(!offers.html.includes('data-choose'));
 
   const before = get('SELECT COUNT(*) AS n FROM orders').n;
-  const res = await customer.post('/bestellen', { form: { ...OPTIONS, model: ctx.token, aanbieder: ctx.providerId, kleur: 'zwart', levering: 'pickup' } });
+  const res = await customer.post('/bestellen', { form: { ...OPTIONS, model: ctx.token, aanbieder: ctx.providerId, kleur: 'zwart', levering: 'pickup', rechten: '1' } });
   assert.equal(res.headers.get('location'), '/nieuw');
   assert.equal(get('SELECT COUNT(*) AS n FROM orders').n, before);
   run('UPDATE providers SET available = 1');

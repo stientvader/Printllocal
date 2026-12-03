@@ -55,6 +55,7 @@ export function createRequest(user, src) {
   }
   const brief = parseBrief(src);
   const model = src.model ? get('SELECT id FROM models WHERE token = ?', String(src.model)) : null;
+  if (model && src.rechten !== '1') throw new ValidationError('Bevestig dat je dit model mag laten printen.');
 
   return tx(() => {
     const id = run(

@@ -12,7 +12,7 @@ process.env.DEMO = '0';
 
 const { createApp } = await import('../src/app.js');
 const { get, all, run } = await import('../src/db.js');
-const { autoComplete, AUTO_COMPLETE_DAYS } = await import('../src/services/orders.js');
+const { autoComplete, RELEASE } = await import('../src/services/orders.js');
 const { sampleStl } = await import('../src/sample.js');
 
 let server;
@@ -107,7 +107,7 @@ test('aanvraag plaatsen: één veld is genoeg, de rest is optioneel', async () =
 
   const model = (await (await customer.post('/api/modellen?naam=knop.stl', { body: sampleStl() })).json()).token;
   const res = await customer.post('/aanvraag', {
-    form: { ...minimal, omschrijving: 'Beugel voor mijn fietslamp.\n<b>Moet stevig</b> zijn.', model, foto: [ctx.photo, 'x'.repeat(32)], doel: 'stevig', past: 'stuur van 31,8 mm', belasting: 'zwaar', aantal: '2', budget: '30', deadline: '2099-06-01' },
+    form: { ...minimal, omschrijving: 'Beugel voor mijn fietslamp.\n<b>Moet stevig</b> zijn.', model, rechten: '1', foto: [ctx.photo, 'x'.repeat(32)], doel: 'stevig', past: 'stuur van 31,8 mm', belasting: 'zwaar', aantal: '2', budget: '30', deadline: '2099-06-01' },
   });
   ctx.requestUrl = res.headers.get('location');
   ctx.requestId = Number(ctx.requestUrl.split('/').pop());
@@ -230,8 +230,14 @@ test('geen reactie van de klant: na een week vanzelf afgerond', async () => {
   assert.equal((await bob.get(`/bestellingen/${id}`)).status, 200);
   await bob.post(`/bestellingen/${id}/actie`, { form: { actie: 'ship' } });
 
+  // Ophalen: de termijn begint pas als de aanbieder meldt dat de klant de print heeft.
+  run(`UPDATE orders SET shipped_at = datetime('now', '-30 days') WHERE id = ?`, id);
+  assert.equal(autoComplete(), 0, 'nog niet opgehaald: geen automatische afronding');
+  await customer.post(`/bestellingen/${id}/actie`, { form: { actie: 'handover' } });
+  assert.equal(get('SELECT handed_over_at FROM orders WHERE id = ?', id).handed_over_at, null, 'alleen de aanbieder meldt het ophalen');
+  await bob.post(`/bestellingen/${id}/actie`, { form: { actie: 'handover' } });
   assert.equal(autoComplete(), 0, 'te vroeg');
-  run(`UPDATE orders SET shipped_at = datetime('now', ?) WHERE id = ?`, `-${AUTO_COMPLETE_DAYS + 1} days`, id);
+  run(`UPDATE orders SET handed_over_at = datetime('now', ?) WHERE id = ?`, `-${RELEASE.pickupHours + 1} hours`, id);
   assert.equal(autoComplete(), 1);
   assert.equal(get('SELECT status FROM orders WHERE id = ?', id).status, 'completed');
   assert.equal(autoComplete(), 0);
@@ -240,7 +246,7 @@ test('geen reactie van de klant: na een week vanzelf afgerond', async () => {
 test('directe bestelling: extra details en foto gaan mee naar de aanbieder', async () => {
   const token = (await (await customer.post('/api/modellen?naam=haak.stl', { body: sampleStl() })).json()).token;
   const photo = await customer.photo();
-  const form = { model: token, aanbieder: ctx.annaId, materiaal: 'PLA', kwaliteit: 'standard', vulling: '25', schaal: '100', aantal: '1', kleur: 'zwart', levering: 'pickup' };
+  const form = { model: token, aanbieder: ctx.annaId, materiaal: 'PLA', kwaliteit: 'standard', vulling: '25', schaal: '100', aantal: '1', kleur: 'zwart', levering: 'pickup', rechten: '1' };
   assert.equal((await customer.post('/bestellen', { form: { ...form, deadline: '1999-01-01' } })).status, 400);
   const payUrl = (await customer.post('/bestellen', { form: { ...form, past: 'haak van 5 mm', afwerking: 'glad', belasting: 'onzin', foto: photo } })).headers.get('location');
   await customer.post(payUrl, { form: { methode: 'ideal' } });
