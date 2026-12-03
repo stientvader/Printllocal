@@ -26,7 +26,7 @@ test('voorbeelddata: compleet, consistent en maar één keer aangemaakt', async 
   // Elke bestelling klopt intern en heeft een betaalde betaling.
   for (const o of all('SELECT * FROM orders')) {
     assert.equal(o.total_cents, o.material_cents + o.machine_cents + o.startup_cents + o.shipping_cents);
-    assert.equal(o.payout_cents, o.total_cents - o.fee_cents);
+    assert.equal(o.payout_cents, o.total_cents - o.shipping_cents - o.fee_cents);
     assert.equal(get('SELECT status FROM payments WHERE order_id = ?', o.id).status, 'paid');
   }
 });

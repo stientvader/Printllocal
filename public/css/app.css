@@ -425,6 +425,15 @@ fieldset:disabled .pill { opacity: 0.4; cursor: default; }
 .hint-details summary { cursor: pointer; font-size: 13px; font-weight: 700; text-decoration: underline; text-underline-offset: 3px; }
 .hint-details p { margin-top: 6px; }
 
+/* Configurator */
+.param { display: grid; gap: 4px; }
+.param-row { display: flex; align-items: center; gap: 12px; margin-top: 4px; }
+.param-row input[type="range"] { flex: 1; accent-color: var(--pine); height: 32px; }
+.param-row input[type="number"] { width: 92px; flex: none; margin: 0; }
+.params { display: grid; gap: 14px; }
+.nofile-title { margin-top: 22px; font-size: 18px; }
+.choice-card + .choice-card { margin-top: 12px; }
+
 /* Geschil: de twee verhalen en het gesprek met z'n drieën. */
 .statement { display: grid; gap: 8px; }
 .statement.is-mine { background: var(--pink-soft); }

@@ -153,7 +153,7 @@ test('klant ziet het voorstel; duurder materiaal vraagt eerst een bijbetaling', 
   assert.equal(order.status, 'printing', 'akkoord op het voorstel is meteen de acceptatie');
   assert.equal(order.total_cents, ctx.proposal.total_cents);
   assert.equal(order.total_cents, order.material_cents + order.machine_cents + order.startup_cents + order.shipping_cents);
-  assert.equal(order.payout_cents, order.total_cents - order.fee_cents);
+  assert.equal(order.payout_cents, order.total_cents - order.shipping_cents - order.fee_cents, 'verzendlabel is voor Printlocal');
   assert.equal(get(`SELECT SUM(amount_cents) AS s FROM payments WHERE order_id = ? AND status = 'paid'`, ctx.id).s, order.total_cents, 'betaald is precies de nieuwe prijs');
   assert.equal(get('SELECT status FROM proposals WHERE id = ?', ctx.proposal.id).status, 'accepted');
 });

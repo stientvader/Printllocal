@@ -522,7 +522,7 @@ function orderPage(req, res, o, { reviewError = '', proposalError = '' } = {}) {
                  <div><dt>Printtijd</dt><dd>${money(o.machine_cents)}</dd></div>
                  <div><dt>Starttarief</dt><dd>${money(o.startup_cents)}</dd></div>`
           : o.shipping_cents ? html`<div><dt>Print</dt><dd>${money(o.total_cents - o.shipping_cents)}</dd></div>` : ''}
-        ${o.shipping_cents ? html`<div><dt>Verzending</dt><dd>${money(o.shipping_cents)}</dd></div>` : ''}
+        ${o.shipping_cents ? html`<div><dt>${provider ? 'Verzendlabel (betaalt Printlocal)' : 'Verzending'}</dt><dd>${provider ? '− ' : ''}${money(o.shipping_cents)}</dd></div>` : ''}
         <div class="price-total"><dt>${provider ? 'Betaald door klant' : 'Totaal'}</dt><dd>${money(o.total_cents)}</dd></div>
         ${provider
           ? html`<div><dt>Commissie ${config.siteName} (${config.platformFeePct}%)</dt><dd>− ${money(o.fee_cents)}</dd></div>

@@ -20,7 +20,7 @@ router.get('/', (req, res) => {
       <h1>Laat het printen bij de <em>buren</em></h1>
       <p class="lead">Upload je 3D-model en zie direct wat het kost.</p>
       <a class="btn btn-accent btn-large btn-block" href="/nieuw">${icon('upload')} Upload je model</a>
-      <a class="hero-link" href="/aanvraag">Geen 3D-bestand? Beschrijf wat je nodig hebt</a>
+      <a class="hero-link" href="/maken">Geen 3D-bestand? Maak het zelf of beschrijf je idee</a>
       ${art('hero', 'hero-art')}
     </section>
 

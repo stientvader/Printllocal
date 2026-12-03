@@ -169,7 +169,7 @@ test('bestellen: server rekent de prijs zelf uit; ongeldige keuzes worden geweig
   assert.equal(order.material_cents + order.machine_cents + order.startup_cents, ctx.expected.printCents);
   assert.equal(order.total_cents, ctx.expected.printCents + 595, 'vaste prijs brievenbuspakje');
   assert.equal(order.fee_cents, Math.round(ctx.expected.printCents * 0.1));
-  assert.equal(order.payout_cents, order.total_cents - order.fee_cents);
+  assert.equal(order.payout_cents, order.total_cents - order.shipping_cents - order.fee_cents, 'verzendlabel is voor Printlocal');
 });
 
 test('onbetaalde bestelling is onzichtbaar voor de aanbieder; alleen de klant kan betalen', async () => {

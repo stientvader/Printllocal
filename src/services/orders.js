@@ -100,7 +100,8 @@ export function createOrder(user, { token, providerId, options, color, delivery,
        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       model.id, user.id, offer.providerId, offer.printerName, options.material, color, options.quality, options.infill,
       options.scalePct, options.quantity, options.purpose || '', JSON.stringify(brief), quote.totalWeightG, quote.totalMinutes, offer.materialCents, offer.machineCents,
-      offer.startupCents, shippingCents, totalCents, feeCents, totalCents - feeCents, delivery, address,
+      // Printlocal koopt het verzendlabel; de aanbieder krijgt de printprijs min commissie.
+      offer.startupCents, shippingCents, totalCents, feeCents, offer.printCents - feeCents, delivery, address,
       String(note || '').trim().slice(0, 1000),
     ).lastInsertRowid;
     run('UPDATE models SET user_id = ? WHERE id = ? AND user_id IS NULL', user.id, model.id);
@@ -287,7 +288,7 @@ function quoteMaterial(order, material) {
   if (!offer) return null;
   const totalCents = offer.printCents + order.shipping_cents;
   const feeCents = Math.round((offer.printCents * config.platformFeePct) / 100);
-  return { material, colors: offer.colors, offer, quote, totalCents, feeCents, payoutCents: totalCents - feeCents };
+  return { material, colors: offer.colors, offer, quote, totalCents, feeCents, payoutCents: offer.printCents - feeCents };
 }
 
 /** De andere materialen waarin deze aanbieder de bestelling kan printen, met de nieuwe prijs. */

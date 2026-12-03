@@ -91,3 +91,50 @@ test('past het model in de printer, in elke oriëntatie', () => {
   assert.ok(fits([240, 50, 200], [220, 220, 250])); // gekanteld past het wel
   assert.ok(!fits([230, 230, 10], [220, 220, 250]));
 });
+
+// ---------------------------------------------------------------- configurator
+
+const { TEMPLATES, defaults, toStl } = await import('../shared/parts.js');
+
+/** Elke rand moet precies twee keer voorkomen, in tegengestelde richting: dan is het model dicht. */
+function openEdges(pos) {
+  const key = (i) => [pos[i], pos[i + 1], pos[i + 2]].map((v) => v.toFixed(4)).join(',');
+  const count = new Map();
+  for (let t = 0; t < pos.length; t += 9) {
+    for (let k = 0; k < 3; k++) {
+      const e = `${key(t + k * 3)}|${key(t + ((k + 1) % 3) * 3)}`;
+      count.set(e, (count.get(e) || 0) + 1);
+    }
+  }
+  let open = 0;
+  for (const [e, n] of count) {
+    const [a, b] = e.split('|');
+    if (n !== 1 || count.get(`${b}|${a}`) !== 1) open++;
+  }
+  return open;
+}
+
+test('configurator: elk sjabloon geeft een dicht model met het juiste volume', () => {
+  const expected = {
+    ring: Math.PI * (10 ** 2 - 4 ** 2) * 10,
+    haak: (40 * 6 + 54 * 6 + 9 * 6) * 20,
+    knop: Math.PI * 15 ** 2 * 15 - Math.PI * 3 ** 2 * 10, // zonder platte kant: ongeveer
+  };
+  for (const key of Object.keys(TEMPLATES)) {
+    const positions = TEMPLATES[key].build(defaults(key));
+    assert.equal(openEdges(positions), 0, `${key} is niet dicht`);
+    const mesh = analyzeMesh(toStl(positions, key), `${key}.stl`);
+    assert.ok(mesh.volume > 0);
+    if (expected[key]) near(mesh.volume, expected[key], key === 'knop' ? 0.02 : 0.005);
+  }
+});
+
+test('configurator: maten buiten de grenzen worden ingeperkt, het model blijft dicht', () => {
+  const knob = TEMPLATES.knop.build({ diameter: 1, hoogte: 999, gat: 50, diepte: 999, plat: 99 });
+  assert.equal(openEdges(knob), 0);
+  const mesh = analyzeMesh(toStl(knob), 'knop.stl');
+  near(mesh.size[0], 15, 0.01);
+  near(mesh.size[2], 40, 0.01);
+  const box = TEMPLATES.doosje.build({ breedte: 20, diepte: 20, hoogte: 10, wand: 5, hoek: 20 });
+  assert.equal(openEdges(box), 0);
+});

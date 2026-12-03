@@ -49,9 +49,23 @@ controles dat buitenstaanders niet bij andermans bestellingen, bestanden of gesp
   heeft. Eén tekstveld is genoeg; foto's, een belangrijke maat, belasting, afwerking, datum en budget
   zijn optioneel. Aanbieders sturen een offerte met prijs, levertijd en toelichting; de klant kiest en
   betaalt, en daarna loopt het als elke bestelling.
-- **Opleveren en afhandelen**: de aanbieder levert op met een foto van de print. De klant bevestigt de
-  ontvangst of meldt een probleem; dan gaat de bestelling terug naar de aanbieder en blijft de betaling
-  vaststaan. Reageert de klant 7 dagen niet, dan wordt de bestelling vanzelf afgerond.
+- **Zelf maken**: een configurator voor knoppen, afstandsringen, bakjes en wandhaken. Maten invullen,
+  meteen een 3D-voorbeeld en een prijs, daarna bestellen als elk ander bestand.
+- **Geschillen**: komen klant en aanbieder er niet uit, dan doen ze los van elkaar hun verhaal (binnen
+  48 uur, pas zichtbaar als beide er zijn) en beslist een beheerder van Printlocal op `/beheer`:
+  opnieuw printen, (deels) geld terug of klacht afwijzen. Beheerders staan in `ADMIN_EMAILS` (of
+  `users.is_admin`); in de demo is dat `beheer@demo.nl`.
+- **Zelflerend prijsmodel**: de schatting rekent steunmateriaal onder overhangen mee en corrigeert zich
+  met de slicerwaarden die aanbieders bij het accepteren doorgeven (`src/services/calibration.js`).
+  De factoren staan op de beheerpagina.
+- **Verzenden**: vaste prijs per formaat (brievenbuspakje € 5,95, pakket € 9,95), gekozen op maat en
+  gewicht; Printlocal regelt het label. Zie `docs/onderzoek-verzenden.md`.
+- **Opleveren en afhandelen**: de aanbieder levert op met een foto van de print, en bij verzenden met
+  een track & trace-code. De klant bevestigt de ontvangst of meldt een probleem; dan gaat de bestelling
+  terug naar de aanbieder en blijft de betaling vaststaan. Zonder reactie wordt de aanbieder betaald:
+  bij ophalen 48 uur na de overhandiging, bij verzenden 5 dagen na verzending.
+- **Rechten**: bij bestellen verklaart de klant dat hij het model mag laten printen (veel modellen op
+  MakerWorld, Printables en Thingiverse zijn alleen voor niet-commercieel gebruik).
 - **Materiaalvoorstel**: de aanbieder ziet waar de print voor is en kan vóór het accepteren een ander
   materiaal voorstellen, met uitleg en de nieuwe prijs. Er verandert pas iets als de klant akkoord is;
   een verschil wordt bijbetaald of teruggestort.
@@ -113,7 +127,7 @@ browser wordt nooit vertrouwd.
 
 Dit hoort bij een eerste versie, maar moet geregeld zijn vóór echte gebruikers:
 
-- **Echte betalingen.** Gebruik voor een marktplaats Mollie Connect of Stripe Connect: die houden het
+- **Echte betalingen.** Zie `docs/onderzoek-betalen.md` voor de opties (verkopersmodel in fase 0, daarna OPP of Stripe Connect). Gebruik voor een marktplaats Mollie Connect of Stripe Connect: die houden het
   geld vast en betalen de aanbieder uit. Geld van klanten op een eigen rekening ontvangen en zelf
   doorbetalen valt doorgaans onder de vergunningplicht voor betaaldiensten; laat dat toetsen voordat je
   live gaat. Aanbieders moeten zich bij zo'n betaalprovider ook identificeren.

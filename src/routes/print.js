@@ -52,8 +52,13 @@ router.get('/nieuw', (req, res) => {
         <strong>Kies je 3D-bestand</strong>
         <span class="muted">STL of OBJ · max. ${config.maxUploadBytes / 1024 / 1024} MB</span>
       </label>
+      <h2 class="nofile-title">Geen 3D-bestand?</h2>
+      <a class="card choice-card" href="/maken">
+        <div><strong>Zelf maken</strong><p class="meta">Knop, ring, bakje of haak: vul de maten in en zie meteen de prijs.</p></div>
+        ${icon('arrow')}
+      </a>
       <a class="card choice-card" href="/aanvraag">
-        <div><strong>Geen 3D-bestand?</strong><p class="meta">Beschrijf wat je nodig hebt, met een foto. Aanbieders sturen je een prijs.</p></div>
+        <div><strong>Beschrijf je idee</strong><p class="meta">Met een foto. Aanbieders tekenen het en sturen je een prijs.</p></div>
         ${icon('arrow')}
       </a>
       <p class="center small"><button type="button" class="link" id="sample">Probeer het met een voorbeeldmodel</button></p>

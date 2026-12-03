@@ -105,6 +105,9 @@ function parseObj(bytes) {
 
 // ---------------------------------------------------------------- meten
 
+/** Meet een model dat al als driehoeken in het geheugen staat (bv. uit de configurator). */
+export const measurePositions = (positions) => measure(positions);
+
 function measure(p) {
   const min = [Infinity, Infinity, Infinity];
   const max = [-Infinity, -Infinity, -Infinity];
