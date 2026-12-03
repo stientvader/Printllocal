@@ -40,7 +40,7 @@ const photoArt = new Set(Object.keys(ART).filter((key) => fs.existsSync(path.joi
 export function art(key, className) {
   const [jpg, w, h, svg, sw, sh] = ART[key];
   return photoArt.has(key)
-    ? html`<img class="${className} is-photo" src="/img/dreamina/${jpg}" alt="" width="${w}" height="${h}" loading="lazy" decoding="async">`
+    ? html`<img class="${className} is-photo" src="/img/dreamina/${jpg}" alt="" width="${w}" height="${h}" loading="${key === 'hero' ? 'eager' : 'lazy'}" decoding="async"${key === 'hero' ? raw(' fetchpriority="high"') : ''}>`
     : html`<img class="${className}" src="/img/${svg}" alt="" width="${sw}" height="${sh}">`;
 }
 
