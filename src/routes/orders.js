@@ -290,9 +290,12 @@ function timeline(o) {
     [o.delivery === 'pickup' ? 'Ligt klaar' : 'Verzonden', o.shipped_at],
     ['Ontvangen', o.completed_at],
   ];
-  return html`<ol class="stepper">${steps.map(([label, at], i) => {
-    const next = steps[i + 1];
-    const state = !at ? 'todo' : next && !next[1] ? 'current' : 'done';
+  // Een stap telt als gehaald als een latere stap gehaald is. Na een probleemmelding wordt de
+  // verzenddatum gewist (de printer kan opnieuw versturen); bij afronding mag dat geen gat geven.
+  const reached = steps.map(([, at]) => !!at);
+  for (let i = reached.length - 2; i >= 0; i--) reached[i] ||= reached[i + 1];
+  return html`<ol class="stepper">${steps.map(([label], i) => {
+    const state = !reached[i] ? 'todo' : i + 1 < steps.length && !reached[i + 1] ? 'current' : 'done';
     return html`<li class="is-${state}"><span class="bar"></span>${label}</li>`;
   })}</ol>`;
 }

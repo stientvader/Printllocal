@@ -40,6 +40,8 @@ controles dat buitenstaanders niet bij andermans bestellingen, bestanden of gesp
 
 - **Aanbieders**: profiel met printers (techniek en bouwvolume), materialen (prijs per kg, kleuren),
   uurtarief, starttarief, levertijd, ophalen/verzenden en een aan/uit-schakelaar voor beschikbaarheid.
+  Een nieuwe aanbieder staat pas in de lijst als er een printer, een materiaal en bevestigde tarieven
+  zijn en hij zichzelf aanzet; een checklist en een rekenvoorbeeld helpen daarbij.
 - **Klanten**: upload met 3D-voorbeeld. De klant hoeft niets van 3D-printen te weten: hij kiest waar het
   voor is ("voor buiten", "moet tegen een stootje kunnen") en krijgt een materiaaladvies in gewone taal.
   Wie het wel weet, kiest zelf materiaal, kwaliteit, stevigheid en schaal. De klant kiest ophalen of
@@ -51,8 +53,10 @@ controles dat buitenstaanders niet bij andermans bestellingen, bestanden of gesp
   betaalt, en daarna loopt het als elke bestelling.
 - **Geschillen**: komen klant en aanbieder er niet uit, dan doen ze los van elkaar hun verhaal (binnen
   48 uur, pas zichtbaar als beide er zijn) en beslist een beheerder van Printllocal op `/beheer`:
-  opnieuw printen, (deels) geld terug of klacht afwijzen. Beheerders staan in `ADMIN_EMAILS` (of
-  `users.is_admin`); in de demo is dat `beheer@demo.nl`.
+  opnieuw printen, (deels) geld terug of klacht afwijzen. Een deel terug gaat van de printprijs af en
+  de commissie geldt dan alleen over wat de aanbieder overhoudt; het verzendlabel is al gebruikt.
+  Bij een geschil ziet de beheerder ook de bestelling, de foto's en het gesprek. Beheerders staan in
+  `ADMIN_EMAILS` (of `users.is_admin`); in de demo is dat `beheer@demo.nl`.
 - **Zelflerend prijsmodel**: de schatting rekent steunmateriaal onder overhangen mee en corrigeert zich
   met de slicerwaarden die aanbieders bij het accepteren doorgeven (`src/services/calibration.js`).
   De factoren staan op de beheerpagina.
@@ -133,8 +137,8 @@ Dit hoort bij een eerste versie, maar moet geregeld zijn vóór echte gebruikers
 - **De schatting is niet gekalibreerd.** De constanten in `shared/estimate.js` zijn vuistregels en nog
   niet vergeleken met echte slicer-uitvoer. Het model wordt ook niet gecontroleerd op waterdichtheid.
 - **Geen e-mail**: geen bevestigingen, geen "wachtwoord vergeten", geen verificatie van e-mailadressen.
-- **Geen geschillenregeling of beheerpagina**: bij een probleem gaat de bestelling terug naar de
-  aanbieder, maar er is niemand die beslist als klant en aanbieder er niet uitkomen.
+- **Meldingen alleen in de app**: een nieuwe bestelling, offerte of bericht geeft een teller in het
+  menu, maar nog geen e-mail of pushbericht.
 - **Uploads worden niet opgeruimd**; bestanden zonder bestelling blijven staan.
 - **Juridisch**: algemene voorwaarden, privacyverklaring en btw zijn niet uitgewerkt.
 

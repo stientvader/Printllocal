@@ -130,7 +130,6 @@ router.get('/aanbieder', (req, res) => {
   const body = html`
     ${pageHead('Opdrachten', { sub: p.display_name })}
     ${setupNotice(p)}
-    ${ready && !p.available && !orders.length ? html`<a class="btn btn-block" href="/aanbieder/profiel">Profiel afmaken</a>` : ''}
 
     <section class="card availability">
       <div><strong>${p.available ? 'Je bent beschikbaar' : orders.length ? 'Je staat op pauze' : 'Je staat nog uit'}</strong>
@@ -157,7 +156,9 @@ router.get('/aanbieder', (req, res) => {
             <div class="row-between"><strong>${o.filename}</strong>${statusBadge(o, 'provider')}</div>
             <div class="row-between"><span class="meta">#${o.id} · ${o.customer_name} · ${MATERIALS[o.material].label}</span><strong>${money(o.payout_cents)}</strong></div>
           </a>`)}</div>`
-        : html`<p class="muted">Niets te doen.</p>`}
+        : openRequests
+          ? html`<p class="muted">Geen bestellingen. Er ${openRequests === 1 ? 'staat 1 aanvraag' : `staan ${openRequests} aanvragen`} open waar je een offerte op kunt sturen: <a class="link" href="/aanvragen">bekijk ${openRequests === 1 ? 'de aanvraag' : 'de aanvragen'}</a>.</p>`
+          : html`<p class="muted">Niets te doen.</p>`}
     </section>
 
     <ul class="list card nav-list">
