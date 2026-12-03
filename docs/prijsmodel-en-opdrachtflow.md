@@ -1,180 +1,141 @@
-# Printlocal – prijsmodel en opdrachtflow (concept v0.1)
+# Printlocal – startversie: prijsmodel en opdrachtflow (v0.2)
 
-*Alle bedragen zijn **aannames** om mee te rekenen en moeten getest worden. Betaalkosten (iDEAL) en verzendtarieven zijn globale schattingen.*
+*Vervangt v0.1. Uitgangspunt: **zo simpel mogelijk** voor klant en printer. Alle bedragen zijn aannames en moeten getest worden.*
 
-## Doelen
-1. **Klant weet direct waar hij aan toe is**: één alles-in prijs, een vaste uiterlijke leverdatum en wat hij krijgt, nog vóór hij betaalt.
-2. **Printer kent de kaders**: hij krijgt alleen opdrachten die passen bij zijn eigen instellingen, ziet direct wat hij netto verdient, en zegt met één tik ja of nee.
+## Wat er in de startversie zit (en wat niet)
 
----
-
-## 1. De drie partijen
-
-| Partij | Levert | Wordt betaald door | Verdient |
-|---|---|---|---|
-| **Klant** (Sanne, Mark) | Opdracht + betaling | – | – |
-| **Printer** (Jeroen, Fatima) | Print + afwerking + levering | Klant via platform | Printprijs min commissie |
-| **Ontwerper** (Lisa) | Het model (catalogus) of een ontwerp op maat | Klant via platform | Royalty per print of ontwerptarief |
-| **Printlocal** | Matching, betaling, garantie, regels | Klant + printer + ontwerper | Servicekosten + commissie |
-
-**Lisa staat aan geen van beide kanten: ze is een derde partij.** Net als de printer is ze een leverancier van de klant: de printer levert het fysieke product, Lisa levert het ontwerp. Printlocal is daarmee een *driezijdige* marktplaats. In de praktijk kan één persoon beide rollen hebben (een printer die ook ontwerpt).
-
----
-
-## 2. Prijsopbouw
-
-### Wat de printer eenmalig instelt (tariefformule)
-| Onderdeel | Voorbeeld (hobbyist) |
+| Wel | Nog niet (later) |
 |---|---|
-| Starttarief per opdracht (voorbereiden, schoonmaken) | €3,00 |
-| Prijs per gram PLA | €0,06 |
-| Prijs per gram PETG | €0,08 |
-| Prijs per printuur | €1,00 |
-| Extra afwerking (schuren/grondverf) | eigen tarief of niet aangeboden |
+| Klant **met een bestand** (STL/3MF of MakerWorld/Printables-link) | Ontwerpers/catalogus met royalty |
+| **Eén stad** | Landelijk |
+| **PLA en PETG**, een handvol kleuren | Resin, nylon, speciale materialen |
+| **Vaste prijs**, berekend door Printlocal | Eigen tarieven per printer, biedingen |
+| Ophalen of verzenden | Afhaalpunten |
+| Klant kiest printer op **rating, kleuren, afstand, levertijd** | Automatisch toewijzen |
+| "Geen bestand?" → simpel formulier, **handmatig** afgehandeld | AI-ontwerp in het platform |
 
-Het platform biedt **standaardtarieven** als startpunt aan, zodat een nieuwe printer niets hoeft uit te zoeken.
-
-### Wat het platform automatisch berekent
-- **Gewicht en printtijd** van het bestand, via een slicer op de server (PrusaSlicer/OrcaSlicer zonder scherm) met een standaardprofiel.
-- **Printprijs per printer** = starttarief + gram × €/gram + uren × €/uur, met een **minimum van €8,50**.
-- **Royalty** van de ontwerper (vast bedrag dat de ontwerper zelf instelt), indien van toepassing.
-
-### Wat de klant betaalt
-**Printprijs + royalty + servicekosten €1,50 + verzending (alleen als hij niet ophaalt)**
-
-### Wat Printlocal inhoudt
-- **12% commissie** op de printprijs (bij de printer).
-- **20% commissie** op ontwerpopdrachten op maat.
-- **0% op royalty** in het begin, om ontwerpers aan te trekken.
-- Betaalkosten ca. €0,29 per transactie zijn voor Printlocal.
+**Waarom vaste prijzen in het begin?**
+- Printer hoeft **niets uit te rekenen of in te stellen**: alleen zijn kleuren en of hij ophalen/verzenden doet.
+- Klant ziet **één duidelijke prijs**, wie hij ook kiest. Hij kiest dan op wat er echt toe doet: rating, kleur, afstand en snelheid.
+- Geen prijsbederf tussen printers, geen biedingen, geen wachttijd.
+- Later kunnen goede printers een eigen (hogere) prijs krijgen.
 
 ---
 
-## 3. Drie voorbeeldopdrachten
+## 1. De prijs
 
-### A. Sanne: kabelhouder met eigen bestand (PLA, 40 g, 2 uur, ophalen)
-| | Berekening | Bedrag |
-|---|---|---|
-| Formule printer | €3 + 40 × €0,06 + 2 × €1 | €7,40 |
-| Printprijs (minimum) | | **€8,50** |
-| Servicekosten | | €1,50 |
-| **Klant betaalt** | | **€10,00** |
-| Printer ontvangt | €8,50 − 12% | €7,48 |
-| ↳ min materiaal en stroom | ca. €0,80 + €0,06 | **≈ €6,60 netto** |
-| Printlocal | €1,02 + €1,50 − €0,29 | **€2,23** |
+**Printprijs** = €3,00 start + €0,06 per gram (PLA) / €0,08 per gram (PETG) + €1,00 per printuur
+- Minimum printprijs: **€8,50**
+- Gewicht en printtijd rekent het platform automatisch uit het bestand.
 
-### B. Sanne: Warhammer-terrein van Lisa via de catalogus (PLA, 150 g, 8 uur, verzenden)
-| | Berekening | Bedrag |
-|---|---|---|
-| Printprijs | €3 + 150 × €0,06 + 8 × €1 | €20,00 |
-| Royalty Lisa | | €2,00 |
-| Servicekosten | | €1,50 |
-| Verzending (pakket) | | ≈ €5,00 |
-| **Klant betaalt** | | **≈ €28,50** |
-| Printer ontvangt | €20 − 12% (+ verzendlabel betaald) | €17,60 |
-| ↳ min materiaal en stroom | ca. €3,00 + €0,24 | **≈ €14,35 netto** |
-| Lisa ontvangt | | **€2,00** |
-| Printlocal | €2,40 + €1,50 − €0,29 | **€3,61** |
+**Klant betaalt**: printprijs + **€1,50 servicekosten** + verzending (alleen bij verzenden, ca. €4,50–5,00)
 
-### C. Mark: knop wasmachine, ontwerp nodig (PETG, 15 g, 1 uur, inclusief proefprint, ophalen)
-| | Berekening | Bedrag |
-|---|---|---|
-| Ontwerp op maat (vast tarief "eenvoudig onderdeel", incl. 1 proefprint) | | €15,00 |
-| Printprijs (minimum) | €3 + 15 × €0,08 + 1 × €1 = €5,20 → minimum | €8,50 |
-| Servicekosten | | €1,50 |
-| **Klant betaalt** | | **€25,00** |
-| Ontwerper ontvangt | €15 − 20% | **€12,00** |
-| Printer ontvangt | €8,50 − 12% | **€7,48** |
-| Printlocal | €3,00 + €1,02 + €1,50 − €0,29 | **€5,23** |
+**Printer ontvangt**: printprijs − **12% commissie** (verzendlabel betaalt het platform uit de verzendkosten)
 
-**Conclusie:** Printlocal verdient €2–4 per gewone print en ruim €5 per ontwerpopdracht. Ontwerpopdrachten en grotere orders zijn nodig om rendabel te worden.
+### Voorbeeld: kabelhouder, PLA, 40 g, 2 uur, ophalen
+| | Bedrag |
+|---|---|
+| Printprijs (€7,40 → minimum) | €8,50 |
+| Servicekosten | €1,50 |
+| **Klant betaalt** | **€10,00** |
+| Printer ontvangt | €7,48 (≈ €6,60 na filament en stroom) |
+| Printlocal (na ca. €0,29 betaalkosten) | €2,23 |
 
-### Vaste tarieven voor ontwerp op maat (voorstel)
-| Categorie | Voorbeelden | Tarief klant |
-|---|---|---|
-| Eenvoudig | Knop, kapje, afstandhouder, haakje | €15 |
-| Gemiddeld | Beugel, houder met meerdere maten, klipje met veer | €30 |
-| Complex | Meerdelig, scharnier, schroefdraad | op offerte (biedmodel) |
+### Voorbeeld: tabletop-terrein, PLA, 150 g, 8 uur, verzenden
+| | Bedrag |
+|---|---|
+| Printprijs | €20,00 |
+| Servicekosten + verzending | €1,50 + ≈ €5,00 |
+| **Klant betaalt** | **≈ €26,50** |
+| Printer ontvangt | €17,60 (≈ €14,35 na filament en stroom) |
+| Printlocal | €3,61 |
 
 ---
 
-## 4. Wat de klant ziet vóór hij betaalt
+## 2. Wat de klant ziet
 
-> **Kabelhouder – PLA zwart – 1 stuk**
-> **€10,00 alles inbegrepen** (ophalen in Utrecht-Oost, 1,2 km)
-> Klaar uiterlijk **vrijdag 5 december 17:00**
-> ✔ Steunmateriaal verwijderd en schoongemaakt
-> ✔ Je ziet een foto van je print voordat je hem ophaalt
-> ✔ Niet goed? Gratis opnieuw geprint of je geld terug
+### Stap 1 – Uploaden
+Bestand slepen of link plakken → 3D-voorbeeld + afmetingen + **prijs direct zichtbaar**.
 
-**Lijst met printers** (bij een bestand): elke printer met *eigen prijs*, uiterlijke leverdatum, afstand, sterren en foto's van eerder werk. Standaard gesorteerd op "beste keus" (prijs, reviews en snelheid gecombineerd).
+### Stap 2 – Kiezen
+- Materiaal: **PLA** (standaard) of **PETG** ("sterker, voor buiten of warmte")
+- Kleur: kies een kleur **of "Kleur maakt niet uit"**
+- Ophalen of verzenden
 
-**Prijsgarantie**: de betaalde prijs staat vast. Als de gekozen printer nee zegt, gaat de opdracht naar de volgende passende printer **voor dezelfde of een lagere prijs**; lukt dat niet binnen de reactietijd, dan krijgt de klant direct zijn geld terug.
+### Stap 3 – Printer kiezen
+Een lijst van printers in de buurt die het bestand kunnen printen:
+
+> **Jeroen** · ★ 4,8 (23 reviews) · 1,2 km · ophalen
+> Kleuren: ⚫ zwart ⚪ wit 🔴 rood 🔵 blauw 🟢 groen
+> Klaar uiterlijk **zaterdag 6 december**
+> **€10,00** · [Kies Jeroen]
+
+- Bij een gekozen kleur zie je **alleen printers die die kleur hebben**.
+- Bij **"Kleur maakt niet uit"** zie je alle printers, gesorteerd op snelst klaar; de printer kiest een kleur die hij heeft en die komt op de foto vóór levering.
+- Nieuwe printers zonder reviews krijgen een label **"Nieuw – getest door Printlocal"** (testprint goedgekeurd).
+- Prijs is bij elke printer gelijk.
+
+### Stap 4 – Betalen
+iDEAL. Geld blijft bij Printlocal tot de klant akkoord geeft.
+
+### Zekerheden voor de klant
+- ✔ Vaste prijs, alles inbegrepen
+- ✔ Klaar uiterlijk op de getoonde datum
+- ✔ Steunmateriaal verwijderd, schoongemaakt
+- ✔ Foto van je print vóór ophalen/verzenden
+- ✔ Niet goed? Gratis opnieuw of geld terug
+- ✔ Zegt de printer nee of reageert hij niet? Je kiest een andere printer (zelfde prijs) of krijgt direct je geld terug.
 
 ---
 
-## 5. Kaders voor de printer
+## 3. Wat de printer ziet
 
-### Instellingen in het profiel (bepalen welke opdrachten hij te zien krijgt)
-- Printers en bouwvolume (bijv. 256 × 256 × 256 mm)
-- Materialen en kleuren **op voorraad**
-- Maximale printtijd per opdracht (bijv. 12 uur)
-- Maximaal aantal opdrachten per week
-- Ophalen en/of verzenden, en straal in km
-- Beschikbaarheid: aan/uit en **vakantiestand**
-- Doet hij ook ontwerpopdrachten? (ja/nee)
-- **Automatisch accepteren** van opdrachten die binnen al deze kaders vallen (aan/uit)
+### Aanmelden (5 minuten)
+- Naam, postcode, ophalen en/of verzenden
+- Welke printer(s) – bepaalt bouwvolume
+- Welke **kleuren PLA/PETG** hij op voorraad heeft (aanvinken)
+- Testprint maken en foto's uploaden → goedgekeurd = actief
+- **Aan/uit-knop** (vakantie of druk)
 
-### De opdrachtkaart (één scherm, één tik)
-> **Nieuwe opdracht – reageer binnen 2 uur**
+### Opdrachtkaart
+> **Nieuwe opdracht – reageer vóór morgen 10:00**
 > [3D-voorbeeld]
-> Kabelhouder · PLA zwart · 40 g · ca. 2 uur printen
-> Ophalen · klaar uiterlijk vrijdag 17:00
+> Kabelhouder · PLA · kleur: zwart · 40 g · ca. 2 uur
+> Ophalen · klaar uiterlijk zaterdag
 > **Jij verdient: €7,48**
-> **[ Accepteren ]**   [ Weigeren ]
+> **[ Ja, ik print het ]**   [ Nee ]
 
-### Spelregels
+### Spelregels (kort)
 | Regel | Inhoud |
 |---|---|
-| **Reactietijd** | 2 uur (tussen 08:00 en 22:00). Geen reactie = automatisch doorgezet. |
-| **Weigeren** | Altijd toegestaan, zonder straf. Reden optioneel. |
-| **Niet reageren** | Herhaaldelijk niet reageren → lager in de lijst of tijdelijk gepauzeerd. |
-| **Annuleren na accepteren** | Telt als strafpunt; bij 3 strafpunten gepauzeerd. |
-| **Kwaliteitsnorm** | Steunmateriaal weg, geen zichtbare draadjes of loszittende lagen, kleur en materiaal zoals besteld, maten binnen ±0,3 mm bij passende onderdelen. |
-| **Foto vóór levering** | Verplicht, vanuit 2 hoeken; bij passende onderdelen met schuifmaat. |
-| **Deadline** | Uiterlijke leverdatum halen; te laat = korting voor de klant ten laste van de printer. |
-| **Uitbetaling** | Na akkoord van de klant, of automatisch 48 uur na levering. |
-| **Klacht terecht** | Printer print gratis opnieuw of krijgt niet betaald. |
+| **Reactietijd** | **12 uur** (nachten tellen niet mee na 22:00 tot 08:00) |
+| **Levertijd** | Klaar binnen **3 dagen** na "ja" |
+| **Nee zeggen** | Mag altijd, geen straf |
+| **Niet reageren** | Vaak niet reageren → automatisch op "uit" gezet, met een berichtje |
+| **Kwaliteit** | Steun weg, schoon, kleur en materiaal zoals besteld |
+| **Foto** | Verplicht vóór levering |
+| **Uitbetaling** | Na akkoord klant, of automatisch 48 uur na levering |
+| **Klacht terecht** | Opnieuw printen of geen uitbetaling |
 
 ---
 
-## 6. Opdrachtflow in het kort
+## 4. Hoe te beginnen (voorstel)
 
-```
-Klant uploadt bestand / kiest catalogusmodel / vraagt ontwerp aan
-        │
-        ▼
-Platform: check printbaarheid → gewicht & printtijd → prijs per passende printer
-        │
-        ▼
-Klant kiest printer en betaalt (geld in bewaring)
-        │
-        ▼
-Printer krijgt opdrachtkaart ──► Weigert / reageert niet ──► volgende printer (zelfde of lagere prijs) of geld terug
-        │ Accepteert (of automatisch)
-        ▼
-Printen → foto uploaden → klant keurt foto goed
-        │
-        ▼
-Ophalen (code) of verzenden (label via platform)
-        │
-        ▼
-Klant akkoord of 48 uur verstreken → uitbetaling printer (+ royalty ontwerper) → review
-```
+**Fase 0 – Handmatig testen (2–4 weken), nog zonder platform**
+- Simpele website: bestand uploaden, kleur kiezen, "ophalen/verzenden", contactgegevens.
+- Prijs uitrekenen en printer koppelen doe je zelf (slicer + WhatsApp met 5–10 printers).
+- Doel: 20–30 betaalde opdrachten. Leren: welke prijs werkt, wat mensen laten printen, waar het misgaat.
 
-## 7. Open punten
-- Minimumprijs €8,50 / klant €10: test of klanten dit accepteren.
-- Royalty: vast bedrag per model of percentage? Wie bepaalt de hoogte?
-- Reactietijd 2 uur: haalbaar voor hobbyisten? Eventueel kortere tijd beter belonen.
-- Verzendtarieven en welk verzendplatform (bijv. Sendcloud/MyParcel) ⚠️.
-- Btw: printers zonder KvK vs. met KvK (KOR) en btw over servicekosten/commissie ⚠️ – laten toetsen door een boekhouder.
+**Fase 1 – Startversie van het platform (één stad)**
+- Upload met automatische prijs, printerlijst met rating en kleuren, iDEAL, opdrachtkaart met ja/nee, foto-upload, reviews.
+- 20–30 printers, waarvan een deel uit fase 0.
+
+**Fase 2 – Uitbreiden**
+- Meer steden, meer materialen, eigen prijzen voor topprinters, ontwerp op maat, later ontwerpers/catalogus.
+
+## Open punten
+- Is €10 minimum acceptabel voor klanten? (testen in fase 0)
+- Welke stad eerst?
+- Welke kleuren als standaardlijst (bijv. 8 basiskleuren)?
+- Verzendpartner (bijv. Sendcloud/MyParcel) ⚠️
+- Btw en DAC7 voor printers zonder KvK – laten toetsen door een boekhouder ⚠️
