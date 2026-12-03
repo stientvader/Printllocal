@@ -6,7 +6,7 @@ import { ValidationError } from './quotes.js';
 import { parseBrief, tokensFrom, linkAttachments, copyRequestAttachments } from './briefs.js';
 import { ensureConversation, addMessage } from './chat.js';
 import { createPayment, cancelOpenPayments } from './payments.js';
-import { MATERIALS, PURPOSES, LIMITS } from '../../shared/estimate.js';
+import { MATERIALS, PURPOSES, LIMITS, PACKAGES } from '../../shared/estimate.js';
 
 // Aanvragen: de klant beschrijft wat hij nodig heeft (met of zonder 3D-bestand),
 // aanbieders sturen een offerte, de klant kiest er een en betaalt. Daarna loopt
@@ -37,6 +37,8 @@ export function createRequest(user, src) {
   const description = String(src.omschrijving ?? '').trim().slice(0, 2000);
   if (description.length < 10) throw new ValidationError('Beschrijf in een paar woorden wat je wilt laten maken.');
   const delivery = src.levering === 'shipping' ? 'shipping' : 'pickup';
+  // Zoals bij Vinted: de klant geeft de grootte ongeveer aan; de aanbieder bevestigt de pakketmaat in zijn offerte.
+  const pkg = delivery === 'shipping' ? (Object.hasOwn(PACKAGES, String(src.pakket)) ? String(src.pakket) : 'klein') : '';
   const city = String(src.plaats ?? '');
   if (!isCity(city)) throw new ValidationError('Kies je plaats, dan vinden we aanbieders in de buurt.');
   const address = delivery === 'shipping' ? String(src.adres ?? '').trim().slice(0, 300) : '';
@@ -59,9 +61,9 @@ export function createRequest(user, src) {
 
   return tx(() => {
     const id = run(
-      `INSERT INTO requests (customer_id, title, description, purpose, brief, model_id, quantity, city, delivery, address, budget_cents)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-      user.id, titleOf(description), description, purpose, JSON.stringify(brief), model?.id ?? null, quantity, city, delivery, address, budgetCents,
+      `INSERT INTO requests (customer_id, title, description, purpose, brief, model_id, quantity, city, delivery, address, budget_cents, package)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      user.id, titleOf(description), description, purpose, JSON.stringify(brief), model?.id ?? null, quantity, city, delivery, address, budgetCents, pkg,
     ).lastInsertRowid;
     if (model) run('UPDATE models SET user_id = ? WHERE id = ? AND user_id IS NULL', user.id, model.id);
     linkAttachments(user.id, tokensFrom(src.foto), { requestId: id });
@@ -120,11 +122,12 @@ export function submitOffer(user, requestId, src) {
     if (message.length < 10) throw new ValidationError('Leg kort uit wat je voor deze prijs doet.');
 
     const cents = Math.round(price * 100);
+    const pkg = request.delivery === 'shipping' ? (Object.hasOwn(PACKAGES, String(src.pakket)) ? String(src.pakket) : request.package || 'klein') : '';
     run(
-      `INSERT INTO offers (request_id, provider_id, price_cents, lead_days, material, color, message) VALUES (?, ?, ?, ?, ?, ?, ?)
+      `INSERT INTO offers (request_id, provider_id, price_cents, lead_days, material, color, message, package) VALUES (?, ?, ?, ?, ?, ?, ?, ?)
        ON CONFLICT (request_id, provider_id) DO UPDATE SET price_cents = excluded.price_cents, lead_days = excluded.lead_days,
-         material = excluded.material, color = excluded.color, message = excluded.message, status = 'open'`,
-      request.id, user.provider_id, cents, leadDays, material, color, message,
+         material = excluded.material, color = excluded.color, message = excluded.message, package = excluded.package, status = 'open'`,
+      request.id, user.provider_id, cents, leadDays, material, color, message, pkg,
     );
     notify(request, user.provider_id, user.id, `Offerte voor “${request.title}”: ${money(cents)}, klaar in ± ${leadDays} ${leadDays === 1 ? 'dag' : 'dagen'}`);
   });
@@ -165,15 +168,18 @@ export function acceptOffer(user, requestId, offerId) {
     }
 
     const feeCents = Math.round((offer.price_cents * config.platformFeePct) / 100);
+    // Verzenden komt bovenop de offerte; het label is voor Printlocal, niet voor de aanbieder.
+    const shippingCents = request.delivery === 'shipping' ? PACKAGES[offer.package || 'klein'].cents : 0;
     const id = run(
       `INSERT INTO orders (model_id, request_id, customer_id, provider_id, material, color, quality, infill, scale_pct, quantity, purpose, brief,
                            weight_g, print_minutes, material_cents, machine_cents, startup_cents, shipping_cents, total_cents, fee_cents,
-                           payout_cents, delivery, address, note)
-       VALUES (?, ?, ?, ?, ?, ?, 'standard', 25, 100, ?, ?, ?, 0, 0, 0, ?, 0, 0, ?, ?, ?, ?, ?, ?)`,
+                           payout_cents, delivery, address, note, package, rights_confirmed)
+       VALUES (?, ?, ?, ?, ?, ?, 'standard', 25, 100, ?, ?, ?, 0, 0, 0, ?, 0, ?, ?, ?, ?, ?, ?, ?, ?, 1)`,
       request.model_id, request.id, user.id, offer.provider_id, offer.material, offer.color, request.quantity, request.purpose, request.brief,
-      offer.price_cents, offer.price_cents, feeCents, offer.price_cents - feeCents, request.delivery, request.address, request.description,
+      offer.price_cents, shippingCents, offer.price_cents + shippingCents, feeCents, offer.price_cents - feeCents, request.delivery, request.address, request.description,
+      request.delivery === 'shipping' ? offer.package || 'klein' : '',
     ).lastInsertRowid;
-    const payment = createPayment({ id, total_cents: offer.price_cents });
+    const payment = createPayment({ id, total_cents: offer.price_cents + shippingCents });
     return { id, offerId: offer.id, ...payment };
   });
 }

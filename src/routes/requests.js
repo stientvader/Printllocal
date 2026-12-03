@@ -13,7 +13,8 @@ import {
 } from '../services/requests.js';
 import { ensureConversation } from '../services/chat.js';
 import { getProvider, materialsOf } from '../services/providers.js';
-import { MATERIALS, LIMITS } from '../../shared/estimate.js';
+import { MATERIALS, LIMITS, PACKAGES } from '../../shared/estimate.js';
+import { packagePicker } from './orders.js';
 import { modelPath } from './print.js';
 
 export const router = Router();
@@ -45,15 +46,17 @@ function requestForm(req, res, { error = '', values = {} } = {}) {
   const hasDetails = ['doel', 'past', 'belasting', 'afwerking', 'deadline', 'budget'].some((k) => values[k]) || Number(values.aantal ?? 1) > 1;
 
   const body = html`
-    ${pageHead('Vraag offertes aan', { back: '/nieuw', sub: 'Beschrijf wat je nodig hebt. Aanbieders in de buurt sturen je een prijs.' })}
+    ${pageHead('Leg je idee voor', { back: '/nieuw', sub: 'Foto\'s en een korte uitleg zijn genoeg. Aanbieders in de buurt tekenen het en sturen je een prijs.' })}
     ${errorBox(error)}
     <form method="post" action="/aanvraag" class="form" id="request-form">
       ${model ? html`<input type="hidden" name="model" value="${model.token}"><p class="notice notice-ok">${icon('check')} ${model.filename} gaat mee met je aanvraag.</p>
         <label class="check rights"><input type="checkbox" name="rechten" value="1" required${checked(values.rechten === '1')}>
           <span>Ik mag dit model laten printen: het is mijn eigen ontwerp, of de licentie staat betaald printen door een ander toe.</span></label>` : ''}
-      <label>Wat wil je laten maken?
-        <textarea name="omschrijving" rows="4" maxlength="2000" required minlength="10" placeholder="Bijv. het knopje van mijn vaatwasser is afgebroken. Het is 3 cm breed.">${values.omschrijving ?? ''}</textarea></label>
-      ${photoPicker('Foto\'s', 'Van het kapotte onderdeel, of van de plek waar het komt.')}
+      <section class="card idea-box">
+        ${photoPicker('Foto\'s', 'Van het kapotte onderdeel, een schets, of de plek waar het komt. Leg er een liniaal naast voor de maat.')}
+        <label>Wat wil je laten maken?
+          <textarea name="omschrijving" rows="5" maxlength="2000" required minlength="10" placeholder="Bijv. het knopje van mijn vaatwasser is afgebroken. Het is 3 cm breed en zit op een asje van 6 mm.">${values.omschrijving ?? ''}</textarea></label>
+      </section>
 
       <div class="row-2">
         <label>Jouw plaats${citySelect('plaats', values.plaats ?? req.user.city, { placeholder: 'Kies' })}</label>
@@ -64,6 +67,7 @@ function requestForm(req, res, { error = '', values = {} } = {}) {
           </div>
         </fieldset>
       </div>
+      ${packagePicker(values.pakket && Object.hasOwn(PACKAGES, values.pakket) ? values.pakket : 'klein', null, shipping)}
       <label id="address-field"${shipping ? '' : html` hidden`}>Verzendadres
         <textarea name="adres" rows="3" maxlength="300" autocomplete="street-address" placeholder="Naam, straat en huisnummer, postcode en plaats">${values.adres ?? ''}</textarea></label>
 
@@ -78,10 +82,10 @@ function requestForm(req, res, { error = '', values = {} } = {}) {
         </div>
       </details>
 
-      <button class="btn btn-accent btn-large btn-block">Vraag offertes aan</button>
+      <button class="btn btn-accent btn-large btn-block">Verstuur je idee</button>
       <p class="muted small center">Gratis en vrijblijvend. Je betaalt pas als je een offerte kiest.</p>
     </form>`;
-  res.send(layout(req, { title: 'Vraag offertes aan', body, active: 'print' }));
+  res.send(layout(req, { title: 'Leg je idee voor', body, active: 'print' }));
 }
 
 router.get('/aanvraag', (req, res) => requestForm(req, res, { values: { model: req.query.model } }));
@@ -148,11 +152,11 @@ function requestPage(req, res, r, { error = '', values = {} } = {}) {
                 <a href="/aanbieders/${f.provider_id}"><strong>${f.provider_name}</strong></a>
                 <div class="meta">${rating(f.rating, f.review_count)} · ${f.provider_city}${f.distanceKm != null ? ` · ${f.distanceKm} km` : ''}</div>
               </div>
-              <div class="offer-price">${money(f.price_cents)}</div>
+              <div class="offer-price">${money(f.price_cents + (r.delivery === 'shipping' ? PACKAGES[f.package || 'klein'].cents : 0))}</div>
             </div>
             <p class="quote">“${f.message}”</p>
             <div class="offer-foot">
-              <p class="meta">Klaar in ± ${f.lead_days} ${f.lead_days === 1 ? 'dag' : 'dagen'}<br>${MATERIALS[f.material].label}${f.color ? `, ${f.color}` : ''}</p>
+              <p class="meta">Klaar in ± ${f.lead_days} ${f.lead_days === 1 ? 'dag' : 'dagen'} · ${MATERIALS[f.material].label}${f.color ? `, ${f.color}` : ''}<br>${r.delivery === 'shipping' ? `Incl. ${money(PACKAGES[f.package || 'klein'].cents)} verzenden (${PACKAGES[f.package || 'klein'].label.toLowerCase()})` : 'Ophalen'}</p>
               ${r.status === 'open'
                 ? html`<form method="post" action="/aanvragen/${r.id}/kies"><input type="hidden" name="offerte" value="${f.id}"><button class="btn btn-primary" aria-label="Kies ${f.provider_name}">Kies</button></form>`
                 : f.status === 'accepted' ? html`<span class="badge badge-ok">Gekozen</span>` : ''}
@@ -174,7 +178,7 @@ function requestPage(req, res, r, { error = '', values = {} } = {}) {
             ${errorBox(error)}
             <form method="post" action="/aanvragen/${r.id}/offerte" class="form card">
               <div class="row-2">
-                <label>Totaalprijs (€)<input name="prijs" value="${v.prijs}" required inputmode="decimal" placeholder="Bijv. 24,50"></label>
+                <label>Prijs (€)<input name="prijs" value="${v.prijs}" required inputmode="decimal" placeholder="Bijv. 24,50"></label>
                 <label>Klaar in (dagen)<input type="number" name="levertijd" value="${v.levertijd}" required min="1" max="60" inputmode="numeric"></label>
               </div>
               <div class="row-2">
@@ -183,7 +187,8 @@ function requestPage(req, res, r, { error = '', values = {} } = {}) {
               </div>
               <label>Wat doe je voor deze prijs?
                 <textarea name="bericht" rows="3" maxlength="1000" required minlength="10" placeholder="Bijv. ik teken het onderdeel na van je foto en print het in PETG.">${v.bericht}</textarea></label>
-              <p class="hint">Alles inbegrepen${r.delivery === 'shipping' ? ', ook verzenden' : ''}. Minimaal ${money(MIN_OFFER_CENTS)}; er gaat ${config.platformFeePct}% commissie af.</p>
+              ${r.delivery === 'shipping' ? packagePicker(mine?.package || r.package || 'klein', null) : ''}
+              <p class="hint">Je prijs is voor tekenen en printen. ${r.delivery === 'shipping' ? 'Verzenden betaalt de klant er los bij; Printlocal regelt het label. ' : ''}Minimaal ${money(MIN_OFFER_CENTS)}; er gaat ${config.platformFeePct}% commissie af.</p>
               <button class="btn btn-primary">${mine?.status === 'open' ? 'Offerte bijwerken' : 'Offerte sturen'}</button>
             </form>
             ${mine?.status === 'open' ? html`<form method="post" action="/aanvragen/${r.id}/offerte/intrekken"><button class="btn btn-link">Offerte intrekken</button></form>` : ''}

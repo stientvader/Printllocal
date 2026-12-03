@@ -10,7 +10,7 @@ import { rateLimit } from '../services/auth.js';
 import { isCity } from '../cities.js';
 import { getOffers, parseOptions, parseClientMetrics, modelMetrics, ValidationError } from '../services/quotes.js';
 import { analyzeMesh, MeshError } from '../../shared/mesh.js';
-import { MATERIALS, QUALITIES, INFILLS, LIMITS, PURPOSES, matchingPurpose } from '../../shared/estimate.js';
+import { MATERIALS, QUALITIES, INFILLS, LIMITS, PURPOSES, PACKAGES, matchingPurpose } from '../../shared/estimate.js';
 import { sampleStl, SAMPLE_FILENAME } from '../sample.js';
 
 export const router = Router();
@@ -52,13 +52,8 @@ router.get('/nieuw', (req, res) => {
         <strong>Kies je 3D-bestand</strong>
         <span class="muted">STL of OBJ · max. ${config.maxUploadBytes / 1024 / 1024} MB</span>
       </label>
-      <h2 class="nofile-title">Geen 3D-bestand?</h2>
-      <a class="card choice-card" href="/maken">
-        <div><strong>Zelf maken</strong><p class="meta">Knop, ring, bakje of haak: vul de maten in en zie meteen de prijs.</p></div>
-        ${icon('arrow')}
-      </a>
       <a class="card choice-card" href="/aanvraag">
-        <div><strong>Beschrijf je idee</strong><p class="meta">Met een foto. Aanbieders tekenen het en sturen je een prijs.</p></div>
+        <div><strong>Geen 3D-bestand? Leg je idee voor</strong><p class="meta">Een paar foto's en een korte uitleg. Aanbieders tekenen het en sturen je een prijs.</p></div>
         ${icon('arrow')}
       </a>
       <p class="center small"><button type="button" class="link" id="sample">Probeer het met een voorbeeldmodel</button></p>
@@ -238,7 +233,7 @@ function offersHtml(offers, tooLarge, options, delivery = '') {
         <div class="offer-who">
           <a href="/aanbieders/${o.providerId}"><strong>${o.name}</strong></a>
           <div class="meta">${rating(o.rating, o.reviewCount)} · ${o.city}${o.distanceKm !== null ? ` · ${o.distanceKm}\u00a0km` : ''}</div>
-          <div class="meta">Klaar in ± ${o.leadDays} ${o.leadDays === 1 ? 'werkdag' : 'werkdagen'}${delivery === 'shipping' ? ` · incl. ${money(o.shippingFeeCents)} verzenden` : delivery ? '' : [o.pickup ? '' : ' · alleen verzenden', !o.shipping ? ' · alleen ophalen' : ''].join('')}</div>
+          <div class="meta">Klaar in ± ${o.leadDays} ${o.leadDays === 1 ? 'werkdag' : 'werkdagen'}${delivery === 'shipping' ? ` · incl. ${money(o.shippingFeeCents)} verzenden (${PACKAGES[o.package].label.toLowerCase()})` : delivery ? '' : [o.pickup ? '' : ' · alleen verzenden', !o.shipping ? ' · alleen ophalen' : ''].join('')}</div>
           ${o.tags?.length ? html`<div class="offer-tags">${o.tags.map((t) => html`<span class="tag tag-${t}">${TAGS[t]}</span>`)}</div>` : ''}
         </div>
         <div class="offer-side">

@@ -27,8 +27,11 @@ if (address) {
 
   const update = () => {
     const chosen = form.querySelector('input[name="levering"]:checked');
-    const fee = Number(chosen?.dataset.fee || 0);
     const shipping = chosen?.value === 'shipping';
+    const pkg = form.querySelector('input[name="pakket"]:checked');
+    const fee = shipping ? Number(pkg?.dataset.fee ?? chosen?.dataset.fee ?? 0) : 0;
+    const packageField = document.getElementById('package-field');
+    if (packageField) packageField.hidden = !shipping;
     address.hidden = !shipping;
     address.querySelector('textarea').required = shipping;
     if (!price) return;

@@ -14,7 +14,7 @@ const { createApp } = await import('../src/app.js');
 const { db, get, run } = await import('../src/db.js');
 const { sampleStl } = await import('../src/sample.js');
 const { factorsFor, resetCalibrationCache } = await import('../src/services/calibration.js');
-const { shippingTier, estimate } = await import('../shared/estimate.js');
+const { packageFor, packageFits, estimate } = await import('../shared/estimate.js');
 const { analyzeMesh } = await import('../shared/mesh.js');
 
 let server;
@@ -186,12 +186,30 @@ test('steunmateriaal: een overhang telt mee, een plat model niet', () => {
   assert.ok(estimate(mesh, options).weightG > estimate({ ...mesh, support: 0 }, options).weightG, 'steun maakt het zwaarder');
 });
 
-test('verzendformaat volgt maat en gewicht', () => {
-  assert.equal(shippingTier([54, 54, 8], 10), 'letterbox');
-  assert.equal(shippingTier([54, 54, 8], 10, 2), 'letterbox', 'twee gestapeld: 16 mm');
-  assert.equal(shippingTier([54, 54, 8], 10, 3), 'parcel', 'drie gestapeld: te hoog voor de brievenbus');
-  assert.equal(shippingTier([200, 150, 30], 100), 'parcel');
-  assert.equal(shippingTier([300, 200, 19], 980), 'parcel', 'te zwaar voor de brievenbus');
-  assert.equal(shippingTier([400, 400, 400], 500), 'parcel');
-  assert.equal(shippingTier([980, 100, 100], 500), null, 'te lang: alleen ophalen');
+test('pakketmaat zoals bij Vinted: de kleinste die past, kleiner kiezen kan niet', () => {
+  assert.equal(packageFor([54, 54, 8], 10), 'klein');
+  assert.equal(packageFor([54, 54, 8], 10, 2), 'klein', 'twee gestapeld: 16 mm');
+  assert.equal(packageFor([54, 54, 8], 10, 3), 'middel', 'drie gestapeld: te hoog voor de brievenbus');
+  assert.equal(packageFor([200, 150, 30], 100), 'middel');
+  assert.equal(packageFor([300, 200, 19], 980), 'middel', 'te zwaar voor de brievenbus');
+  assert.equal(packageFor([400, 300, 300], 500), 'groot');
+  assert.equal(packageFor([980, 100, 100], 500), null, 'te lang: alleen ophalen');
+  assert.equal(packageFor(null, 0), 'klein', 'zonder maten (idee): klein');
+  assert.ok(packageFits('groot', 'middel') && !packageFits('klein', 'middel'));
+});
+
+test('afrekenen: pakketmaat kiezen, niet kleiner dan nodig; de aanbieder krijgt geen verzendgeld', async () => {
+  const token = (await (await customer.post('/api/modellen?naam=klein.stl', { body: sampleStl() })).json()).token;
+  const form = { model: token, aanbieder: get('SELECT id FROM providers').id, materiaal: 'PLA', kwaliteit: 'standard', vulling: '25', schaal: '100', aantal: '1', kleur: 'zwart', levering: 'shipping', adres: 'Karin Klant, Dorpsstraat 1, 1234 AB Utrecht', rechten: '1' };
+  const page = await (await customer.get(`/bestellen?${new URLSearchParams(form)}`)).text();
+  assert.ok(page.includes('name="pakket" value="klein"') && page.includes(`Klein · ${new Intl.NumberFormat('nl-NL', { style: 'currency', currency: 'EUR' }).format(5.95)}`));
+
+  await customer.post('/bestellen', { form: { ...form, pakket: 'groot' } });
+  const order = get('SELECT * FROM orders ORDER BY id DESC LIMIT 1');
+  assert.equal(order.package, 'groot');
+  assert.equal(order.shipping_cents, 1495);
+  assert.equal(order.payout_cents, order.total_cents - order.shipping_cents - order.fee_cents);
+
+  const big = (await (await customer.post('/api/modellen?naam=groot.stl', { body: sampleStl() })).json()).token;
+  assert.equal((await customer.post('/bestellen', { form: { ...form, model: big, schaal: '300', pakket: 'klein' } })).status, 400, 'past niet in klein');
 });

@@ -284,6 +284,9 @@ addColumn('orders', 'tracking_code', "TEXT NOT NULL DEFAULT ''");
 addColumn('orders', 'handed_over_at', 'TEXT');
 addColumn('orders', 'problem_at', 'TEXT');
 addColumn('orders', 'rights_confirmed', 'INTEGER NOT NULL DEFAULT 0');
+addColumn('orders', 'package', "TEXT NOT NULL DEFAULT ''");
+addColumn('offers', 'package', "TEXT NOT NULL DEFAULT ''");
+addColumn('requests', 'package', "TEXT NOT NULL DEFAULT ''");
 
 // Een bestelling uit een aanvraag kan zonder 3D-bestand zijn. In oudere databases is
 // orders.model_id nog verplicht; SQLite kan dat alleen aanpassen door de tabel opnieuw op te bouwen.

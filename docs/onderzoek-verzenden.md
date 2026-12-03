@@ -37,13 +37,20 @@ Sendcloud (webhook `parcel_status_changed`) en MyParcel (webhook `shipment_statu
 
 ## Wat in de app zit
 
-| Formaat | Regel | Klantprijs | Waarop gebaseerd |
-|---|---|---|---|
-| Brievenbuspakje | L ≤ 330, B ≤ 230, H × aantal ≤ 20 mm, gewicht + 50 g ≤ 1 kg | **€ 5,95** | label € 3,74 tot € 4,35 + piektoeslag + verpakking (± € 0,40), incl. btw |
-| Pakket | L + 50 ≤ 1000, B + 50 ≤ 500, H + 50 ≤ 500 mm, gewicht + 300 g ≤ 10 kg | **€ 9,95** | label € 6,12 tot € 7,20 + piektoeslag + verpakking (± € 0,75), incl. btw |
-| Te groot | anders | alleen ophalen | |
+Zoals bij Vinted: je kiest een pakketmaat, elke maat heeft een vaste prijs. Printlocal koopt het label.
 
-De prijzen staan in `shared/estimate.js` (`SHIPPING`). Breekbare prints met uitstekende delen kunnen beter altijd als pakket; dat beslist de aanbieder nu nog zelf. Laat de btw op verzendkosten bevestigen door de boekhouder.
+| Maat | Past in (na verpakking) | Klantprijs | Waarop gebaseerd |
+|---|---|---|---|
+| Klein | brievenbus: 330 × 230 × 20 mm, tot 1 kg | **€ 5,95** | brievenbuspakje € 3,74 tot € 4,35 + piektoeslag + verpakking, incl. btw |
+| Middel | schoenendoos: 400 × 300 × 200 mm, tot 5 kg | **€ 9,95** | pakket € 6,12 tot € 7,20 + piektoeslag + verpakking, incl. btw |
+| Groot | verhuisdoos: 950 × 450 × 450 mm, tot 20 kg | **€ 14,95** | aanname: pakket boven 10 kg of groot formaat is duurder; nog niet onderzocht |
+
+- **Met een 3D-bestand** stelt de app de kleinste maat voor waar de print in past. Kleiner kiezen kan niet, groter wel.
+- **Bij een idee zonder bestand** geeft de klant de grootte ongeveer aan; de aanbieder bevestigt de maat in zijn offerte. Verzenden komt bovenop de offerte.
+- **Te groot voor "groot"**: alleen ophalen.
+- De aanbieder krijgt de printprijs min commissie; het verzendgeld is voor het label.
+
+De maten en prijzen staan in `shared/estimate.js` (`PACKAGES`). Laat de btw op verzendkosten bevestigen door de boekhouder.
 
 ## Bronnen
 

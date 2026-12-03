@@ -11,7 +11,7 @@ import {
   addReview, reviewForOrder, orderEvents, releaseText, openDispute, openProposal, proposalChoices, createProposal, answerProposal, withdrawProposal,
 } from '../services/orders.js';
 import { paymentByReference, openPayment } from '../services/payments.js';
-import { MATERIALS, QUALITIES, INFILLS, PURPOSES } from '../../shared/estimate.js';
+import { MATERIALS, QUALITIES, INFILLS, PURPOSES, PACKAGES, PACKAGE_ORDER, packageFits } from '../../shared/estimate.js';
 import { modelPath } from './print.js';
 import { photoPicker, detailFields, photoStrip, briefBlock, open } from '../briefviews.js';
 import { attachmentsOf } from '../services/briefs.js';
@@ -43,6 +43,22 @@ const specList = (rows) => html`<dl class="spec">${rows.map(([k, v]) => html`<di
 
 // ---------------------------------------------------------------- afrekenen
 
+/**
+ * Pakketmaat kiezen zoals bij Vinted. Met een 3D-bestand weten we de kleinste maat die past;
+ * kleiner kan niet, groter mag (bijv. voor extra bescherming).
+ */
+export function packagePicker(chosen, needed, visible = true) {
+  return html`<fieldset id="package-field"${visible ? '' : raw(' hidden')}>
+    <legend>Pakketmaat</legend>
+    <div class="pills pills-1">${PACKAGE_ORDER.map((key) => {
+      const p = PACKAGES[key];
+      const ok = !needed || packageFits(key, needed);
+      return html`<label class="pill${ok ? '' : ' is-off'}"><input type="radio" name="pakket" value="${key}" data-fee="${p.cents}"${checked(key === chosen)}${ok ? '' : raw(' disabled')}>
+        <span><strong>${p.label} · ${money(p.cents)}</strong><small>${ok ? p.hint : 'Je print is hier te groot voor.'}</small></span></label>`;
+    })}</div>
+  </fieldset>`;
+}
+
 function loadCheckout(src) {
   const model = get('SELECT * FROM models WHERE token = ?', String(src.model || ''));
   if (!model) throw new ValidationError('Dit model is niet (meer) beschikbaar. Upload het opnieuw.');
@@ -57,7 +73,8 @@ function checkoutPage(req, res, ctx, { error = '', values = {} } = {}) {
   const { model, options, quote, offer } = ctx;
   const wanted = values.levering === 'shipping' ? offer.shipping && 'shipping' : values.levering === 'pickup' ? offer.pickup && 'pickup' : '';
   const delivery = wanted || (offer.pickup ? 'pickup' : 'shipping');
-  const shippingCents = delivery === 'shipping' ? offer.shippingFeeCents : 0;
+  const pkg = Object.hasOwn(PACKAGES, String(values.pakket)) && packageFits(String(values.pakket), offer.package) ? String(values.pakket) : offer.package;
+  const shippingCents = delivery === 'shipping' && pkg ? PACKAGES[pkg].cents : 0;
   const backUrl = `/nieuw?model=${model.token}&${optionsQuery(options)}&levering=${delivery}`;
 
   const body = html`
@@ -103,12 +120,13 @@ function checkoutPage(req, res, ctx, { error = '', values = {} } = {}) {
                 <span><strong>Ophalen in ${offer.city}</strong><small>Gratis · je spreekt een moment af via berichten</small></span></label>`
             : ''}
           ${offer.shipping
-            ? html`<label class="pill"><input type="radio" name="levering" value="shipping" data-fee="${offer.shippingFeeCents}"${checked(delivery === 'shipping')}>
-                <span><strong>Verzenden</strong><small>${offer.shippingLabel} · + ${money(offer.shippingFeeCents)}</small></span></label>`
+            ? html`<label class="pill"><input type="radio" name="levering" value="shipping" data-fee="${PACKAGES[pkg].cents}"${checked(delivery === 'shipping')}>
+                <span><strong>Verzenden</strong><small>Vanaf ${money(PACKAGES[offer.package].cents)} · Printlocal regelt het label</small></span></label>`
             : ''}
         </div>
       </fieldset>
 
+      ${offer.shipping ? packagePicker(pkg, offer.package, delivery === 'shipping') : ''}
       <label id="address-field"${delivery === 'shipping' ? '' : raw(' hidden')}>Verzendadres
         <textarea name="adres" rows="3" maxlength="300" autocomplete="street-address" placeholder="Naam, straat en huisnummer, postcode en plaats">${values.adres ?? ''}</textarea></label>
 
@@ -159,7 +177,7 @@ router.post('/bestellen', (req, res) => {
     ctx = loadCheckout(b);
     const order = createOrder(req.user, {
       token: b.model, providerId: ctx.offer.providerId, options: ctx.options,
-      color: b.kleur, delivery: b.levering, address: b.adres, note: b.opmerking, details: b, photos: b.foto, rights: b.rechten === '1',
+      color: b.kleur, delivery: b.levering, address: b.adres, note: b.opmerking, details: b, photos: b.foto, rights: b.rechten === '1', pkg: b.pakket,
     });
     res.redirect(303, order.checkoutUrl);
   } catch (err) {

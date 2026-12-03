@@ -1,5 +1,5 @@
 import { all } from '../db.js';
-import { estimate, price, fits, matchingPurpose, supportShare, shippingTier, SHIPPING, MATERIALS, QUALITIES, INFILLS, LIMITS } from '../../shared/estimate.js';
+import { estimate, price, fits, matchingPurpose, supportShare, packageFor, PACKAGES, MATERIALS, QUALITIES, INFILLS, LIMITS } from '../../shared/estimate.js';
 import { factorsFor } from './calibration.js';
 import { distanceKm } from '../cities.js';
 
@@ -70,7 +70,7 @@ export function getOffers(metrics, options, { city = '', sort = 'prijs', provide
   const est = estimate(metrics, options, factorsFor(options.material, supportShare(metrics) > 0.1));
   const tech = MATERIALS[options.material].tech;
   const totalMinutes = est.minutes * options.quantity;
-  const tier = shippingTier(est.size, est.weightG * options.quantity, options.quantity);
+  const needed = packageFor(est.size, est.weightG * options.quantity, options.quantity);
 
   let rows = all(OFFER_SQL, options.material).filter((p) => p.available || includePaused);
   // Met een gekozen levering tellen alleen aanbieders mee die dat doen.
@@ -100,9 +100,9 @@ export function getOffers(metrics, options, { city = '', sort = 'prijs', provide
       // Opgegeven levertijd plus een dag per 16 printuren.
       leadDays: p.lead_time_days + Math.floor(totalMinutes / (16 * 60)),
       pickup: !!p.offers_pickup,
-      shipping: !!p.offers_shipping && !!tier,
-      shippingFeeCents: tier ? SHIPPING[tier].cents : 0,
-      shippingLabel: tier ? SHIPPING[tier].label : '',
+      shipping: !!p.offers_shipping && !!needed,
+      package: needed,
+      shippingFeeCents: needed ? PACKAGES[needed].cents : 0,
       colors: splitColors(p.colors),
       printerName: printers[0].name,
       ...price(est, options.quantity, {
@@ -124,5 +124,5 @@ export function getOffers(metrics, options, { city = '', sort = 'prijs', provide
   };
   offers.sort(by[sort] || by.prijs);
 
-  return { estimate: est, totalMinutes, totalWeightG: est.weightG * options.quantity, offers, tooLarge, shippingTier: tier };
+  return { estimate: est, totalMinutes, totalWeightG: est.weightG * options.quantity, offers, tooLarge, package: needed };
 }

@@ -113,24 +113,34 @@ export function fits(size, build) {
   return a.every((d, i) => d <= b[i]);
 }
 
-// Verzenden: Printlocal koopt het label, de klant betaalt een vaste prijs per formaat.
-// Prijzen = label (MyParcel/Sendcloud, laagste staffel) + piektoeslag + verpakking, incl. btw,
-// afgerond (onderzoek december 2026, zie docs/onderzoek-verzenden.md). Jaarlijks controleren.
-export const SHIPPING = {
-  letterbox: { label: 'Brievenbuspakje', cents: 595 },
-  parcel: { label: 'Pakket', cents: 995 },
+// Verzenden zoals bij Vinted: je kiest een pakketmaat, elke maat heeft een vaste prijs.
+// Printlocal koopt het label; de aanbieder pakt in en brengt het weg. Bij een bestelling met
+// 3D-bestand stelt de app de kleinste maat voor waar de print in past; kleiner kiezen kan niet.
+// Prijzen = label (MyParcel/Sendcloud) + piektoeslag + verpakking, incl. btw, afgerond
+// (onderzoek december 2026, zie docs/onderzoek-verzenden.md). "Groot" is een aanname.
+export const PACKAGES = {
+  klein: { label: 'Klein', hint: 'Past door de brievenbus. Bijv. sleutelhanger, knopje, plaatje.', max: [330, 230, 20], maxG: 1000, cents: 595 },
+  middel: { label: 'Middel', hint: 'Tot een schoenendoos. Bijv. bakje, houder, beeldje.', max: [400, 300, 200], maxG: 5000, cents: 995 },
+  groot: { label: 'Groot', hint: 'Tot een verhuisdoos. Bijv. lampenkap, groot onderdeel.', max: [950, 450, 450], maxG: 20000, cents: 1495 },
 };
+export const PACKAGE_ORDER = ['klein', 'middel', 'groot'];
 
 /**
- * Welk formaat past: brievenbus als de print (gesorteerd L ≥ B ≥ H) met verpakking door
- * de brievenbus kan (330 × 230 × 20 mm, tot 1 kg incl. doosje), anders een pakket
- * (tot 100 × 50 × 50 cm en 10 kg). Bij meer stuks stapelen we in de hoogte.
- * @returns 'letterbox', 'parcel' of null (alleen ophalen)
+ * De kleinste pakketmaat waar de print (gesorteerd L ≥ B ≥ H, met verpakking) in past.
+ * Bij meer stuks stapelen we in de hoogte. Zonder maten (bv. een idee zonder bestand) is dat 'klein'.
+ * @returns 'klein', 'middel', 'groot' of null (te groot: alleen ophalen)
  */
-export function shippingTier(size, weightG, quantity = 1) {
+export function packageFor(size, weightG, quantity = 1) {
+  if (!size) return 'klein';
   const [l, b, h] = [...size].sort((x, y) => y - x);
-  const stacked = h * quantity;
-  if (l <= 330 && b <= 230 && stacked <= 20 && weightG + 50 <= 1000) return 'letterbox';
-  if (l + 50 <= 1000 && b + 50 <= 500 && Math.min(stacked, l) + 50 <= 500 && weightG + 300 <= 10000) return 'parcel';
-  return null;
+  const dims = [l, b, Math.min(h * quantity, l)].sort((x, y) => y - x);
+  return PACKAGE_ORDER.find((key) => {
+    const p = PACKAGES[key];
+    const margin = key === 'klein' ? 0 : 50; // doos en vulmateriaal
+    return dims.every((d, i) => d + margin <= p.max[i]) && (key !== 'klein' || h * quantity <= p.max[2]) && weightG + (key === 'klein' ? 50 : 300) <= p.maxG;
+  }) || null;
 }
+
+/** Mag deze maat voor een print die minimaal `needed` nodig heeft? */
+export const packageFits = (chosen, needed) =>
+  !!needed && PACKAGE_ORDER.indexOf(chosen) >= PACKAGE_ORDER.indexOf(needed);

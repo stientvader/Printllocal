@@ -7,7 +7,7 @@ import {
   createPayment, confirmPayment, cancelOpenPayments, refundPayment, paymentByReference, openProposalPayment,
   refundPaymentByReference, refundPart,
 } from './payments.js';
-import { MATERIALS } from '../../shared/estimate.js';
+import { MATERIALS, PACKAGES, packageFits } from '../../shared/estimate.js';
 import { parseBrief, tokensFrom, linkAttachments } from './briefs.js';
 import { settleRequest } from './requests.js';
 
@@ -66,7 +66,7 @@ export const ordersAsProvider = (providerId) =>
  * Maakt de bestelling aan. De prijs wordt hier opnieuw berekend uit de meting
  * die de server zelf van het bestand heeft gedaan; niets uit de browser telt mee.
  */
-export function createOrder(user, { token, providerId, options, color, delivery, address, note, details = {}, photos = [], rights = false }) {
+export function createOrder(user, { token, providerId, options, color, delivery, address, note, details = {}, photos = [], rights = false, pkg = '' }) {
   const model = get('SELECT * FROM models WHERE token = ?', String(token));
   if (!model) throw new ValidationError('Dit model is niet (meer) beschikbaar. Upload het opnieuw.');
 
@@ -88,7 +88,12 @@ export function createOrder(user, { token, providerId, options, color, delivery,
   // geprint worden. De klant verklaart dat het wel mag; zo ligt de verantwoordelijkheid bij hem.
   if (!rights) throw new ValidationError('Bevestig dat je dit model mag laten printen.');
   const brief = parseBrief(details);
-  const shippingCents = delivery === 'shipping' ? offer.shippingFeeCents : 0;
+  let chosen = '';
+  if (delivery === 'shipping') {
+    chosen = Object.hasOwn(PACKAGES, String(pkg)) ? String(pkg) : offer.package;
+    if (!packageFits(chosen, offer.package)) throw new ValidationError(`Deze print past niet in pakketmaat ${PACKAGES[chosen].label}. Kies minstens ${PACKAGES[offer.package].label}.`);
+  }
+  const shippingCents = chosen ? PACKAGES[chosen].cents : 0;
   const totalCents = offer.printCents + shippingCents;
   const feeCents = Math.round((offer.printCents * config.platformFeePct) / 100);
 
@@ -96,13 +101,13 @@ export function createOrder(user, { token, providerId, options, color, delivery,
     const id = run(
       `INSERT INTO orders (model_id, customer_id, provider_id, printer_name, material, color, quality, infill, scale_pct,
                            quantity, purpose, brief, rights_confirmed, weight_g, print_minutes, material_cents, machine_cents, startup_cents, shipping_cents,
-                           total_cents, fee_cents, payout_cents, delivery, address, note)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+                           total_cents, fee_cents, payout_cents, delivery, address, note, package)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       model.id, user.id, offer.providerId, offer.printerName, options.material, color, options.quality, options.infill,
       options.scalePct, options.quantity, options.purpose || '', JSON.stringify(brief), quote.totalWeightG, quote.totalMinutes, offer.materialCents, offer.machineCents,
       // Printlocal koopt het verzendlabel; de aanbieder krijgt de printprijs min commissie.
       offer.startupCents, shippingCents, totalCents, feeCents, offer.printCents - feeCents, delivery, address,
-      String(note || '').trim().slice(0, 1000),
+      String(note || '').trim().slice(0, 1000), chosen,
     ).lastInsertRowid;
     run('UPDATE models SET user_id = ? WHERE id = ? AND user_id IS NULL', user.id, model.id);
     linkAttachments(user.id, tokensFrom(photos), { orderId: id });
