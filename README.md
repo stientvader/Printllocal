@@ -73,7 +73,10 @@ controles dat buitenstaanders niet bij andermans bestellingen, bestanden of gesp
   dezelfde twee lagen als onderstreping.
 - **Letters**: Bricolage Grotesque voor koppen en Figtree voor lopende tekst, allebei open source
   (SIL OFL, zie `public/fonts/OFL.txt`) en vanaf de eigen server geladen.
-- **Illustraties**: de SVG's in `public/img/` zijn met de hand getekend in dezelfde kleuren.
+- **Illustraties**: met Dreamina (Seedream 5.5) gegenereerde beelden in `public/img/dreamina/`. Zolang die
+  map ontbreekt, gebruikt de app de getekende SVG's in `public/img/` in dezelfde kleuren.
+- **Ontwerpen**: de interface-ontwerpen uit Dreamina staan in `docs/ontwerp/`. Daaruit komen onder
+  meer de stappen als ronde tegels op de homepage en de compacte offertekaarten.
 
 ## Hoe de prijs tot stand komt
 

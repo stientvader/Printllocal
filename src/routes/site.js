@@ -2,7 +2,7 @@ import { Router } from 'express';
 import { run } from '../db.js';
 import { config } from '../config.js';
 import { html, money, dateShort, monthYear } from '../html.js';
-import { layout, icon, avatar, rating, stars, providerCard, pageHead, citySelect, errorBox, emptyState } from '../views.js';
+import { layout, icon, avatar, rating, stars, providerCard, pageHead, citySelect, errorBox, emptyState, art } from '../views.js';
 import { requireUser } from '../services/auth.js';
 import { flash } from '../flash.js';
 import { isCity, distanceKm } from '../cities.js';
@@ -20,16 +20,17 @@ router.get('/', (req, res) => {
       <p class="lead">Upload je 3D-model en zie direct wat het kost.</p>
       <a class="btn btn-accent btn-large btn-block" href="/nieuw">${icon('upload')} Upload je model</a>
       <a class="hero-link" href="/aanvraag">Geen 3D-bestand? Beschrijf wat je nodig hebt</a>
-      <img class="hero-art" src="/img/hero.svg" alt="" width="400" height="360">
+      ${art('hero', 'hero-art')}
     </section>
 
     <section>
       <h2>Zo werkt het</h2>
-      <ol class="steps">
-        <li><img class="step-art" src="/img/step-upload.svg" alt="" width="72" height="72"><div><strong>1. Upload of beschrijf</strong><p>Met een bestand zie je meteen een prijs.</p></div></li>
-        <li><img class="step-art" src="/img/step-kies.svg" alt="" width="72" height="72"><div><strong>2. Kies</strong><p>Een printer bij jou in de buurt.</p></div></li>
-        <li><img class="step-art" src="/img/step-ontvang.svg" alt="" width="72" height="72"><div><strong>3. Ontvang</strong><p>Pas daarna krijgt de aanbieder je geld.</p></div></li>
+      <ol class="steps steps-row">
+        <li>${art('stap-upload', 'step-art')}<strong>Upload of beschrijf</strong></li>
+        <li>${art('stap-kies', 'step-art')}<strong>Kies een buur</strong></li>
+        <li>${art('stap-ontvang', 'step-art')}<strong>Haal op of laat bezorgen</strong></li>
       </ol>
+      <p class="muted small center">De aanbieder krijgt je geld pas als jij je print hebt.</p>
     </section>
 
     ${top.length
@@ -43,7 +44,7 @@ router.get('/', (req, res) => {
       <h2>Staat jouw printer vaak stil?</h2>
       <p>Print voor de buurt, tegen je eigen tarief.</p>
       <a class="btn btn-primary" href="/aanbieder">Word aanbieder</a>
-      <img class="cta-art" src="/img/aanbieder.svg" alt="" width="320" height="260">
+      ${art('aanbieder', 'cta-art')}
     </section>`;
   res.send(layout(req, { title: '', body, active: 'home' }));
 });

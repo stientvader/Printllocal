@@ -1,3 +1,5 @@
+import fs from 'node:fs';
+import path from 'node:path';
 import { html, raw, number } from './html.js';
 import { config } from './config.js';
 import { CITIES } from './cities.js';
@@ -23,6 +25,24 @@ const ICONS = {
   arrow: '<path d="M4 12h15M13 6l6 6-6 6"/>',
   bolt: '<path d="M13 2 5 13.5h6L10 22l9-12h-6z"/>',
 };
+
+// Illustraties: de Dreamina-beelden in public/img/dreamina als ze aanwezig zijn, anders de getekende SVG.
+const ART = {
+  hero: ['hero.jpg', 1000, 931, 'hero.svg', 400, 360],
+  aanbieder: ['aanbieder.jpg', 800, 745, 'aanbieder.svg', 320, 260],
+  'stap-upload': ['stap-upload.jpg', 320, 320, 'step-upload.svg', 120, 120],
+  'stap-kies': ['stap-kies.jpg', 320, 320, 'step-kies.svg', 120, 120],
+  'stap-ontvang': ['stap-ontvang.jpg', 320, 320, 'step-ontvang.svg', 120, 120],
+};
+const photoArt = new Set(Object.keys(ART).filter((key) => fs.existsSync(path.join(config.root, 'public/img/dreamina', ART[key][0]))));
+
+/** <img> voor een illustratie; krijgt de klasse is-photo als het de Dreamina-foto is. */
+export function art(key, className) {
+  const [jpg, w, h, svg, sw, sh] = ART[key];
+  return photoArt.has(key)
+    ? html`<img class="${className} is-photo" src="/img/dreamina/${jpg}" alt="" width="${w}" height="${h}" loading="lazy" decoding="async">`
+    : html`<img class="${className}" src="/img/${svg}" alt="" width="${sw}" height="${sh}">`;
+}
 
 export const icon = (name) => raw(`<svg class="icon" viewBox="0 0 24 24" aria-hidden="true">${ICONS[name]}</svg>`);
 

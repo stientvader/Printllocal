@@ -233,13 +233,13 @@ function offersHtml(offers, tooLarge, options, delivery = '') {
         <div class="offer-who">
           <a href="/aanbieders/${o.providerId}"><strong>${o.name}</strong></a>
           <div class="meta">${rating(o.rating, o.reviewCount)} · ${o.city}${o.distanceKm !== null ? ` · ${o.distanceKm}\u00a0km` : ''}</div>
+          <div class="meta">Klaar in ± ${o.leadDays} ${o.leadDays === 1 ? 'werkdag' : 'werkdagen'}${delivery === 'shipping' ? ` · incl. ${money(o.shippingFeeCents)} verzenden` : delivery ? '' : [o.pickup ? '' : ' · alleen verzenden', !o.shipping ? ' · alleen ophalen' : ''].join('')}</div>
           ${o.tags?.length ? html`<div class="offer-tags">${o.tags.map((t) => html`<span class="tag tag-${t}">${TAGS[t]}</span>`)}</div>` : ''}
         </div>
-        <div class="offer-price">${money(o.totalCents)}</div>
-      </div>
-      <div class="offer-foot">
-        <p class="meta">Klaar in ± ${o.leadDays} ${o.leadDays === 1 ? 'werkdag' : 'werkdagen'}<br>${delivery === 'pickup' ? `Ophalen in ${o.city}` : delivery === 'shipping' ? `Incl. ${money(o.shippingFeeCents)} verzenden` : [o.pickup ? 'Ophalen' : '', o.shipping ? `verzenden + ${money(o.shippingFeeCents)}` : ''].filter(Boolean).join(' of ').replace(/^v/, 'V')}</p>
-        <button type="button" class="btn btn-primary" data-choose="${o.providerId}" aria-label="Kies ${o.name}">Kies</button>
+        <div class="offer-side">
+          <div class="offer-price">${money(o.totalCents)}</div>
+          <button type="button" class="btn btn-primary btn-small" data-choose="${o.providerId}" aria-label="Kies ${o.name}">Kies</button>
+        </div>
       </div>
     </article>`)}`;
 }
