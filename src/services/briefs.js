@@ -106,7 +106,8 @@ export const attachmentsOf = ({ orderId = null, requestId = null }, kind = null)
 
 /**
  * Wie mag een foto zien: de uploader, de klant en de (betaalde) aanbieder van de
- * bestelling, en bij een open aanvraag elke aanbieder (die moet kunnen offreren).
+ * bestelling, een beheerder bij een geschil, en bij een open aanvraag elke aanbieder
+ * (die moet kunnen offreren).
  */
 export function attachmentFor(user, token) {
   if (!TOKEN.test(String(token))) return null;
@@ -119,6 +120,7 @@ export function attachmentFor(user, token) {
       att.order_id,
     );
     if (order && (order.customer_id === user.id || (order.provider_user_id === user.id && order.paid_at))) return att;
+    if (order && user.is_admin && get('SELECT 1 FROM disputes WHERE order_id = ?', att.order_id)) return att;
   }
   if (att.request_id) {
     const request = get('SELECT customer_id, status FROM requests WHERE id = ?', att.request_id);

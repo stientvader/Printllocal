@@ -84,8 +84,11 @@ test('aanbieder maakt een profiel met printer, materiaal en tarieven', async () 
   await provider.post('/aanbieder/printers', { form: { naam: 'Testprinter', techniek: 'FDM', x: '220', y: '220', z: '250' } });
   await provider.post('/aanbieder/materialen', { form: { materiaal: 'PLA', prijs: '40,00', kleuren: 'zwart, wit' } });
   await provider.post('/aanbieder/tarieven', {
-    form: { uurtarief: '1,50', starttarief: '2,50', levertijd: '3', ophalen: '1', verzenden: '1', verzendkosten: '6,95', opmerking: '', beschikbaar: '1' },
+    form: { uurtarief: '1,50', starttarief: '2,50', levertijd: '3', ophalen: '1', verzenden: '1', opmerking: '' },
   });
+  // Pas zichtbaar als de aanbieder zichzelf aanzet.
+  assert.ok(!(await (await guest.get('/aanbieders')).text()).includes('Piets Printservice'));
+  await provider.post('/aanbieder/beschikbaar', { form: { beschikbaar: '1' } });
 
   assert.ok((await (await guest.get('/aanbieders')).text()).includes('Piets Printservice'));
   ctx.providerId = get('SELECT id FROM providers').id;
@@ -93,8 +96,14 @@ test('aanbieder maakt een profiel met printer, materiaal en tarieven', async () 
 });
 
 test('ongeldige invoer in het profiel wordt geweigerd', async () => {
-  await provider.post('/aanbieder/tarieven', { form: { uurtarief: '-5', starttarief: '2,50', levertijd: '3', ophalen: '1', verzendkosten: '6,95' } });
+  const res = await provider.post('/aanbieder/tarieven', { form: { uurtarief: '-5', starttarief: '2,50', levertijd: '3', ophalen: '1' } });
+  assert.equal(res.status, 400);
+  const page = await res.text();
+  assert.ok(page.includes('Het uurtarief moet tussen') && page.includes('value="-5"'), 'fout bij het formulier, invoer blijft staan');
   assert.equal(get('SELECT hourly_rate_cents AS c FROM providers').c, 150);
+  await provider.post('/aanbieder/tarieven', { form: { uurtarief: '€ 2', starttarief: '2,50', levertijd: '3', ophalen: '1', verzenden: '1' } });
+  assert.equal(get('SELECT hourly_rate_cents AS c FROM providers').c, 200, 'euroteken mag');
+  await provider.post('/aanbieder/tarieven', { form: { uurtarief: '1,50', starttarief: '2,50', levertijd: '3', ophalen: '1', verzenden: '1' } });
   await provider.post('/aanbieder/printers', { form: { naam: 'Te groot', techniek: 'FDM', x: '99999', y: '220', z: '250' } });
   assert.equal(get('SELECT COUNT(*) AS n FROM printers').n, 1);
 });
@@ -169,7 +178,7 @@ test('bestellen: server rekent de prijs zelf uit; ongeldige keuzes worden geweig
   assert.equal(order.material_cents + order.machine_cents + order.startup_cents, ctx.expected.printCents);
   assert.equal(order.total_cents, ctx.expected.printCents + 595, 'vaste prijs brievenbuspakje');
   assert.equal(order.fee_cents, Math.round(ctx.expected.printCents * 0.1));
-  assert.equal(order.payout_cents, order.total_cents - order.shipping_cents - order.fee_cents, 'verzendlabel is voor Printlocal');
+  assert.equal(order.payout_cents, order.total_cents - order.shipping_cents - order.fee_cents, 'verzendlabel is voor Printllocal');
 });
 
 test('onbetaalde bestelling is onzichtbaar voor de aanbieder; alleen de klant kan betalen', async () => {

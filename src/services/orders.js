@@ -1,7 +1,7 @@
 import { get, all, run, tx } from '../db.js';
 import { config } from '../config.js';
 import { money } from '../html.js';
-import { getOffers, modelMetrics, ValidationError } from './quotes.js';
+import { getOffers, modelMetrics, ValidationError, checkAddress } from './quotes.js';
 import { ensureConversation, addMessage } from './chat.js';
 import {
   createPayment, confirmPayment, cancelOpenPayments, refundPayment, paymentByReference, openProposalPayment,
@@ -30,7 +30,7 @@ export function statusLabel(order, role = 'customer') {
     paid: order.has_proposal
       ? provider ? 'Voorstel verstuurd' : 'Jouw reactie nodig'
       : provider ? 'Nieuw' : 'Wacht op antwoord',
-    printing: 'Wordt geprint',
+    printing: order.problem_at ? 'Probleem gemeld' : 'Wordt geprint',
     shipped: order.delivery === 'pickup' ? 'Ligt klaar' : 'Verzonden',
     completed: 'Afgerond',
     cancelled: 'Geannuleerd',
@@ -50,7 +50,9 @@ export function statusTone(order, role = 'customer') {
 export function getOrderFor(user, id) {
   const order = get(`${ORDER_SQL} WHERE o.id = ?`, id);
   if (!order) return null;
-  const role = order.customer_id === user.id ? 'customer' : order.provider_user_id === user.id ? 'provider' : null;
+  let role = order.customer_id === user.id ? 'customer' : order.provider_user_id === user.id ? 'provider' : null;
+  // Een beheerder mag een bestelling met een geschil inzien (alleen lezen), zodat hij kan beslissen.
+  if (!role && user.is_admin && get('SELECT 1 FROM disputes WHERE order_id = ?', order.id)) role = 'admin';
   // De aanbieder ziet een bestelling pas als die betaald is.
   if (!role || (role === 'provider' && !order.paid_at)) return null;
   return { ...order, role };
@@ -82,7 +84,7 @@ export function createOrder(user, { token, providerId, options, color, delivery,
   if (delivery === 'pickup' && !offer.pickup) throw new ValidationError('Ophalen is bij deze aanbieder niet mogelijk.');
   if (delivery === 'shipping' && !offer.shipping) throw new ValidationError('Deze aanbieder verzendt niet.');
   address = delivery === 'shipping' ? String(address || '').trim().slice(0, 300) : '';
-  if (delivery === 'shipping' && address.length < 10) throw new ValidationError('Vul een volledig verzendadres in.');
+  if (delivery === 'shipping') checkAddress(address);
 
   // Veel modellen op MakerWorld, Printables en Thingiverse mogen niet tegen betaling door een ander
   // geprint worden. De klant verklaart dat het wel mag; zo ligt de verantwoordelijkheid bij hem.
@@ -105,7 +107,7 @@ export function createOrder(user, { token, providerId, options, color, delivery,
        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       model.id, user.id, offer.providerId, offer.printerName, options.material, color, options.quality, options.infill,
       options.scalePct, options.quantity, options.purpose || '', JSON.stringify(brief), quote.totalWeightG, quote.totalMinutes, offer.materialCents, offer.machineCents,
-      // Printlocal koopt het verzendlabel; de aanbieder krijgt de printprijs min commissie.
+      // Printllocal koopt het verzendlabel; de aanbieder krijgt de printprijs min commissie.
       offer.startupCents, shippingCents, totalCents, feeCents, offer.printCents - feeCents, delivery, address,
       String(note || '').trim().slice(0, 1000), chosen,
     ).lastInsertRowid;
@@ -168,7 +170,7 @@ const ACTIONS = {
   },
   decline: {
     role: 'provider', from: ['paid'], to: 'cancelled', stamp: 'cancelled_at', refund: true,
-    text: (o) => `Bestelling #${o.id} afgewezen. Het bedrag wordt teruggestort.`,
+    text: (o, extra) => `Bestelling #${o.id} afgewezen${extra.reason ? `: “${extra.reason}”` : ''}. Het bedrag wordt teruggestort.`,
   },
   ship: {
     role: 'provider', from: ['printing'], to: 'shipped', stamp: 'shipped_at',
@@ -217,13 +219,25 @@ export const allowedActions = (order) =>
         return true;
       });
 
-/** @param extra bij 'ship': { photos, note }; bij 'problem': { reason, photos } */
+/** Waarom een knop niet (meer) werkt, in gewone woorden. Meestal is de bestelling intussen verder. */
+function whyNot(order) {
+  if (openDispute(order.id)) return `Er loopt een geschil. ${config.siteName} beslist; tot dan kan er niets veranderen.`;
+  return {
+    completed: 'Deze bestelling is al afgerond, dus dit kan niet meer. Is er toch iets mis? Stuur een bericht.',
+    cancelled: 'Deze bestelling is geannuleerd, dus dit kan niet meer.',
+    printing: 'De printer is al begonnen, dus dit kan niet meer.',
+    shipped: order.delivery === 'pickup' ? 'De print ligt al klaar, dus dit kan niet meer.' : 'De print is al verzonden, dus dit kan niet meer.',
+  }[order.status] || 'Dit kan nu niet meer: de bestelling is intussen veranderd. Bekijk hieronder de huidige stand.';
+}
+
+/** @param extra bij 'ship': { photos, note }; bij 'problem': { reason, photos }; bij 'decline': { reason } */
 export function performAction(user, orderId, name, extra = {}) {
   return tx(() => {
     const order = getOrderFor(user, orderId);
     const action = ACTIONS[name];
     if (!order || !action) throw new ValidationError('Bestelling niet gevonden.');
-    if (!allowedActions(order).includes(name)) throw new ValidationError('Deze actie kan nu niet (meer).');
+    if (!allowedActions(order).includes(name)) throw new ValidationError(whyNot(order));
+    if (name === 'decline') extra.reason = String(extra.reason ?? '').trim().slice(0, 500);
     if (name === 'problem') {
       extra.reason = String(extra.reason ?? '').trim().slice(0, 500);
       if (extra.reason.length < 10) throw new ValidationError('Beschrijf kort wat er niet klopt.');
@@ -241,7 +255,7 @@ export function performAction(user, orderId, name, extra = {}) {
     if (name === 'ship') {
       run(`UPDATE orders SET tracking_code = ?, handed_over_at = NULL WHERE id = ?`, extra.tracking || '', order.id);
     }
-    if (!changed) throw new ValidationError('Deze actie kan nu niet (meer).');
+    if (!changed) throw new ValidationError(whyNot(order));
 
     // Een openstaand materiaalvoorstel vervalt zodra de bestelling verder gaat of stopt.
     run(`UPDATE proposals SET status = 'withdrawn' WHERE order_id = ? AND status = 'open'`, order.id);
@@ -345,7 +359,8 @@ function applyProposal(order, proposal) {
   run(`UPDATE proposals SET status = 'accepted' WHERE id = ?`, proposal.id);
   const refund = order.total_cents - proposal.total_cents;
   if (refund > 0) refundPart(order.id, refund);
-  notify(order, order.customer_id, `Akkoord met ${label(proposal.material, proposal.color)}${refund > 0 ? ` · ${money(refund)} terug` : ''}`);
+  const change = refund > 0 ? ` · ${money(refund)} terug` : refund < 0 ? ` · ${money(-refund)} bijbetaald` : '';
+  notify(order, order.customer_id, `Akkoord met ${label(proposal.material, proposal.color)}${change}`);
 }
 
 /**

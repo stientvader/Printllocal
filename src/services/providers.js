@@ -18,7 +18,9 @@ const decorate = (p) => ({
 /** Alleen profielen die compleet genoeg zijn om opdrachten te krijgen. */
 export function listProviders({ material = '', limit = 100 } = {}) {
   return all(`${PROVIDER_SQL} ORDER BY p.available DESC, rating DESC, review_count DESC, p.id`)
-    .filter((p) => p.printer_count > 0 && p.material_keys)
+    .filter((p) => p.printer_count > 0 && p.material_keys && p.rates_confirmed)
+    // Op pauze blijft een bekende printer zichtbaar; wie nog nooit aan stond, nog niet.
+    .filter((p) => p.available || p.completed_count > 0)
     .filter((p) => !material || p.material_keys.split(',').includes(material))
     .slice(0, limit)
     .map(decorate);

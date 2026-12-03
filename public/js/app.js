@@ -80,3 +80,32 @@ for (const box of document.querySelectorAll('[data-photos]')) {
     input.value = '';
   });
 }
+
+// Offerte: laat de aanbieder zien wat hij overhoudt na de commissie.
+const eurNl = new Intl.NumberFormat('nl-NL', { style: 'currency', currency: 'EUR' });
+const amount = (value) => Number(String(value).replace(/[€\s]/g, '').replace(',', '.'));
+for (const input of document.querySelectorAll('input[data-net]')) {
+  const out = input.form.querySelector('[data-net-out]');
+  const update = () => {
+    const price = amount(input.value);
+    out.textContent = price > 0 ? `Jij ontvangt ${eurNl.format(price * (1 - Number(input.dataset.net) / 100))} na ${input.dataset.net}% commissie.` : '';
+  };
+  input.addEventListener('input', update);
+  update();
+}
+
+// Tarieven: het voorbeeld rekent mee terwijl de aanbieder typt.
+const example = document.querySelector('[data-rate-example]');
+if (example) {
+  const form = example.closest('form');
+  const d = example.dataset;
+  const update = () => {
+    const hourly = amount(form.elements.uurtarief.value);
+    const startup = amount(form.elements.starttarief.value);
+    if (!(hourly >= 0) || !(startup >= 0)) return;
+    const total = (Number(d.grams) * Number(d.kg)) / 100000 + Number(d.hours) * hourly + startup;
+    example.querySelector('[data-ex-total]').textContent = eurNl.format(total);
+    example.querySelector('[data-ex-net]').textContent = eurNl.format(total * (1 - Number(d.pct) / 100));
+  };
+  form.addEventListener('input', update);
+}

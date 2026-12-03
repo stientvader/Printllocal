@@ -18,7 +18,7 @@ export const DEMO_PASSWORD = 'demo1234';
 export const DEMO_ACCOUNTS = [
   { email: 'klant@demo.nl', label: 'klant (Mila)' },
   { email: 'aanbieder@demo.nl', label: 'aanbieder (Sanne)' },
-  { email: 'beheer@demo.nl', label: 'beheerder (Printlocal)' },
+  { email: 'beheer@demo.nl', label: 'beheerder (Printllocal)' },
 ];
 
 const PROVIDERS = [
@@ -118,7 +118,7 @@ export async function seed() {
   // Alleen de twee demo-accounts krijgen het bekende wachtwoord.
   const passwordFor = async (email) => (isDemo(email) ? demoHash : hashPassword(randomBytes(18).toString('base64url')));
 
-  run('INSERT INTO users (email, name, password_hash, is_admin) VALUES (?, ?, ?, 1)', 'beheer@demo.nl', 'Printlocal Beheer', demoHash);
+  run('INSERT INTO users (email, name, password_hash, is_admin) VALUES (?, ?, ?, 1)', 'beheer@demo.nl', 'Printllocal Beheer', demoHash);
 
   const users = {}; // voornaam -> { id }
   const providers = {}; // voornaam -> provider-id

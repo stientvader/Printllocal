@@ -91,7 +91,7 @@ router.get('/aanbieders/:id', (req, res, next) => {
     ${p.bio ? html`<section><p class="prose">${p.bio}</p></section>` : ''}
 
     <div class="actions">
-      <a class="btn btn-accent" href="/nieuw">Laat hier printen</a>
+      ${p.available && !own ? html`<a class="btn btn-accent" href="/nieuw?aanbieder=${p.id}">Laat hier printen</a>` : ''}
       ${own
         ? html`<a class="btn" href="/aanbieder/profiel">Profiel bewerken</a>`
         : req.user

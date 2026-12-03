@@ -6,6 +6,13 @@ import { distanceKm } from '../cities.js';
 /** Fout met een melding die we zo aan de gebruiker mogen tonen. */
 export class ValidationError extends Error {}
 
+/** Een verzendadres moet een postcode hebben; anders komt het pakket niet aan. */
+export function checkAddress(address) {
+  if (address.length < 10 || !/\b[1-9][0-9]{3} ?[A-Za-z]{2}\b/.test(address)) {
+    throw new ValidationError('Vul je volledige adres in: naam, straat en huisnummer, postcode (bijv. 3511 AB) en plaats.');
+  }
+}
+
 const intIn = (value, min, max) => {
   const n = Number(value);
   return Number.isInteger(n) && n >= min && n <= max ? n : null;

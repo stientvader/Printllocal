@@ -37,7 +37,7 @@ Sendcloud (webhook `parcel_status_changed`) en MyParcel (webhook `shipment_statu
 
 ## Wat in de app zit
 
-Zoals bij Vinted: je kiest een pakketmaat, elke maat heeft een vaste prijs. Printlocal koopt het label.
+Zoals bij Vinted: je kiest een pakketmaat, elke maat heeft een vaste prijs. Printllocal koopt het label.
 
 | Maat | Past in (na verpakking) | Klantprijs | Waarop gebaseerd |
 |---|---|---|---|

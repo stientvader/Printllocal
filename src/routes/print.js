@@ -35,6 +35,7 @@ router.get('/nieuw', (req, res) => {
   }
   const purpose = options.purpose || matchingPurpose(options);
   const city = isCity(String(req.query.plaats)) ? String(req.query.plaats) : req.user?.city || '';
+  const preferred = req.query.aanbieder ? get('SELECT id, display_name FROM providers WHERE id = ? AND available = 1', Number(req.query.aanbieder)) : null;
 
   const cfg = {
     maxBytes: config.maxUploadBytes,
@@ -43,7 +44,7 @@ router.get('/nieuw', (req, res) => {
   };
 
   const body = html`
-    ${pageHead('Laat iets printen')}
+    ${pageHead('Laat iets printen', preferred ? { sub: `Bij ${preferred.display_name}: upload je model, dan staat de prijs bovenaan.` } : {})}
 
     <section id="pick"${model ? html` hidden` : ''}>
       <label class="dropzone" id="drop">
@@ -73,6 +74,7 @@ router.get('/nieuw', (req, res) => {
       </section>
 
       <form id="opts" class="options">
+        ${preferred ? html`<input type="hidden" name="voorkeur" value="${preferred.id}">` : ''}
         <fieldset>
           <legend>Waar is het voor?</legend>
           <div class="pills pills-odd">${Object.entries(PURPOSES).map(([key, p]) => pill('doel', key, p.label, p.hint, key === purpose))}</div>
@@ -187,6 +189,9 @@ router.post('/api/offertes', jsonBody({ limit: '10kb' }), (req, res) => {
     const quote = getOffers(metrics, options, { city, delivery, sort: String(src.sorteer || 'prijs') });
     // Eigen profiel niet aanbieden: bij jezelf bestellen kan niet.
     const offers = quote.offers.filter((o) => o.providerUserId !== req.user?.id);
+    // Via "Laat hier printen" op een profiel: die aanbieder bovenaan.
+    const preferred = offers.findIndex((o) => o.providerId === Number(src.voorkeur));
+    if (preferred > 0) offers.unshift(...offers.splice(preferred, 1));
 
     res.json({
       size: quote.estimate.size.map((d) => number(d)).join(' × ') + ' mm',
@@ -195,7 +200,7 @@ router.post('/api/offertes', jsonBody({ limit: '10kb' }), (req, res) => {
       title: offers.length
         ? `${offers.length} ${offers.length === 1 ? 'aanbieder' : 'aanbieders'} · vanaf ${money(Math.min(...offers.map((o) => o.totalCents)))}`
         : 'Geen aanbieders gevonden',
-      html: String(offersHtml(tagOffers(offers), quote.tooLarge, options, delivery)),
+      html: String(offersHtml(tagOffers(offers, Number(src.voorkeur)), quote.tooLarge, options, delivery)),
     });
   } catch (err) {
     if (err instanceof ValidationError) return res.status(400).json({ error: err.message });
@@ -203,17 +208,17 @@ router.post('/api/offertes', jsonBody({ limit: '10kb' }), (req, res) => {
   }
 });
 
-const TAGS = { price: 'Goedkoopst', near: 'Dichtbij', top: 'Best beoordeeld' };
+const TAGS = { pref: 'Jouw keuze', price: 'Goedkoopst', near: 'Dichtbij', top: 'Best beoordeeld' };
 
 /** Markeert de goedkoopste, dichtstbijzijnde en best beoordeelde aanbieder (alleen als er iets te kiezen valt). */
-function tagOffers(offers) {
-  if (offers.length < 2) return offers;
+function tagOffers(offers, preferredId = 0) {
+  if (offers.length < 2) return offers.map((o) => ({ ...o, tags: o.providerId === preferredId ? ['pref'] : [] }));
   const best = (score) => offers.reduce((a, b) => (score(b) < score(a) ? b : a));
   const cheapest = best((o) => o.totalCents);
   const nearest = offers.some((o) => o.distanceKm !== null) ? best((o) => o.distanceKm ?? Infinity) : null;
   const rated = offers.filter((o) => o.reviewCount > 0);
   const top = rated.length ? rated.reduce((a, b) => (b.rating > a.rating || (b.rating === a.rating && b.reviewCount > a.reviewCount) ? b : a)) : null;
-  return offers.map((o) => ({ ...o, tags: [o === cheapest && 'price', o === nearest && 'near', o === top && 'top'].filter(Boolean) }));
+  return offers.map((o) => ({ ...o, tags: [o.providerId === preferredId && 'pref', o === cheapest && 'price', o === nearest && 'near', o === top && 'top'].filter(Boolean) }));
 }
 
 function offersHtml(offers, tooLarge, options, delivery = '') {

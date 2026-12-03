@@ -57,6 +57,8 @@ class Client {
     await this.post('/aanbieder/start', { form: { naam: name, plaats: city, bio: '' } });
     await this.post('/aanbieder/printers', { form: { naam: 'Testprinter', techniek: 'FDM', x: '220', y: '220', z: '250' } });
     await this.post('/aanbieder/materialen', { form: { materiaal: 'PLA', prijs: '40', kleuren: 'zwart' } });
+    await this.post('/aanbieder/tarieven', { form: { uurtarief: '1,50', starttarief: '2,50', levertijd: '3', ophalen: '1', verzenden: '1' } });
+    await this.post('/aanbieder/beschikbaar', { form: { beschikbaar: '1' } });
     return get('SELECT id FROM providers ORDER BY id DESC LIMIT 1').id;
   }
   async photo(bytes = PNG) {

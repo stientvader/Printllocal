@@ -34,7 +34,7 @@ router.post('/bestellingen/:id/geschil', (req, res) => {
   const orderId = Number(req.params.id);
   try {
     const id = openNewDispute(req.user, orderId, req.body);
-    flash(res, `Printlocal kijkt mee. De andere kant heeft ${STATEMENT_HOURS} uur om zijn verhaal te doen.`);
+    flash(res, `Printllocal kijkt mee. De andere kant heeft ${STATEMENT_HOURS} uur om zijn verhaal te doen.`);
     res.redirect(303, `/geschillen/${id}`);
   } catch (err) {
     if (!(err instanceof ValidationError)) throw err;
@@ -90,9 +90,9 @@ function disputePage(req, res, id, error = '', next) {
     : '';
 
   const chat = html`<section>
-    <h2>Gesprek met Printlocal</h2>
+    <h2>Gesprek met Printllocal</h2>
     <ol class="dispute-log">${messages.map((m) => html`<li class="${m.user_id ? (m.is_admin ? 'from-admin' : m.user_id === req.user.id ? 'from-me' : 'from-other') : 'from-system'}">
-      ${m.user_id ? html`<strong>${m.is_admin ? 'Printlocal' : m.author}</strong>` : ''}<span>${m.body}</span><time>${when(m.created_at)}</time></li>`)}</ol>
+      ${m.user_id ? html`<strong>${m.is_admin ? 'Printllocal' : m.author}</strong>` : ''}<span>${m.body}</span><time>${when(m.created_at)}</time></li>`)}</ol>
     ${d.status === 'open'
       ? d.revealed
         ? html`<form method="post" action="/geschillen/${d.id}/bericht" class="chat-inline"><textarea name="bericht" rows="2" maxlength="2000" required placeholder="${d.role === 'admin' ? 'Stel een vraag aan beide kanten' : 'Reageer of vul aan'}"></textarea><button class="btn btn-primary">Stuur</button></form>`
@@ -106,7 +106,14 @@ function disputePage(req, res, id, error = '', next) {
         ${errorBox(error)}
         <form method="post" action="/geschillen/${d.id}/beslissing" class="form">
           <div class="pills pills-1">${Object.entries(DECISIONS).map(([key, label]) => html`<label class="pill"><input type="radio" name="beslissing" value="${key}" required><span><strong>${label}</strong></span></label>`)}</div>
-          <label>Bedrag terug bij "deel terug" (€)<input name="bedrag" inputmode="decimal" placeholder="Bijv. 5,00"></label>
+          <dl class="price">
+            <div><dt>Print</dt><dd>${money(order.total_cents - order.shipping_cents)}</dd></div>
+            ${order.shipping_cents ? html`<div><dt>Verzending (label al gebruikt)</dt><dd>${money(order.shipping_cents)}</dd></div>` : ''}
+            <div class="price-total"><dt>Betaald door ${order.customer_name}</dt><dd>${money(order.total_cents)}</dd></div>
+            <div><dt>${order.provider_name} krijgt nu</dt><dd>${money(order.payout_cents)}</dd></div>
+          </dl>
+          <p class="hint">Deel terug gaat van de printprijs af (max. ${money(order.total_cents - order.shipping_cents - 1)}); de commissie geldt dan alleen over wat de printer overhoudt. "Geld terug" stort alles terug, ook de verzending.</p>
+          <label>Bedrag terug bij "deel terug" (€)<input name="bedrag" inputmode="decimal" placeholder="Bijv. ${((order.total_cents - order.shipping_cents) / 200).toFixed(2).replace('.', ',')} (de helft)"></label>
           <label>Toelichting voor beide kanten<textarea name="toelichting" rows="3" maxlength="1000" required minlength="10"></textarea></label>
           <button class="btn btn-primary btn-block" data-confirm="Deze beslissing is definitief. Doorgaan?">Beslissing nemen</button>
         </form>
@@ -114,13 +121,13 @@ function disputePage(req, res, id, error = '', next) {
     : '';
 
   const body = html`
-    ${pageHead(`Geschil · bestelling #${d.order_id}`, { back: d.role === 'admin' ? '/beheer' : `/bestellingen/${d.order_id}`, sub: d.status === 'open' ? 'Printlocal beslist' : 'Afgerond' })}
+    ${pageHead(`Geschil · bestelling #${d.order_id}`, { back: d.role === 'admin' ? '/beheer' : `/bestellingen/${d.order_id}`, sub: d.status === 'open' ? 'Printllocal beslist' : 'Afgerond' })}
     <section class="card offer-head">
       ${avatar(order.filename)}
       <div class="offer-who"><strong>${order.filename}</strong><div class="meta">${order.customer_name} → ${order.provider_name} · ${money(order.total_cents)} · ${order.delivery === 'pickup' ? 'ophalen' : 'verzenden'}</div></div>
       <a class="btn btn-small" href="/bestellingen/${d.order_id}">Bestelling</a>
     </section>
-    ${photoStrip(attachmentsOf({ orderId: d.order_id }, 'delivery'))}
+    ${photoStrip([...attachmentsOf({ orderId: d.order_id }, 'delivery'), ...attachmentsOf({ orderId: d.order_id }, 'problem')])}
     ${decided}
     ${statementForm}
     ${statements}

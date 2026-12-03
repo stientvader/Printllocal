@@ -1,5 +1,5 @@
 import { Router } from 'express';
-import { get } from '../db.js';
+import { get, all } from '../db.js';
 import { config } from '../config.js';
 import { html, raw, money, duration, weight, number, layer, dateShort } from '../html.js';
 import { layout, icon, avatar, rating, stars, statusBadge, pageHead, errorBox, emptyState, checked } from '../views.js';
@@ -16,7 +16,7 @@ import { modelPath } from './print.js';
 import { photoPicker, detailFields, photoStrip, briefBlock, open } from '../briefviews.js';
 import { attachmentsOf } from '../services/briefs.js';
 import { requestsOfCustomer } from '../services/requests.js';
-import { canOpenDispute, STATEMENT_HOURS } from '../services/disputes.js';
+import { canOpenDispute, STATEMENT_HOURS, DECISIONS } from '../services/disputes.js';
 import { recordSlicer, sampleFor } from '../services/calibration.js';
 
 export const router = Router();
@@ -121,7 +121,7 @@ function checkoutPage(req, res, ctx, { error = '', values = {} } = {}) {
             : ''}
           ${offer.shipping
             ? html`<label class="pill"><input type="radio" name="levering" value="shipping" data-fee="${PACKAGES[pkg].cents}"${checked(delivery === 'shipping')}>
-                <span><strong>Verzenden</strong><small>Vanaf ${money(PACKAGES[offer.package].cents)} · Printlocal regelt het label</small></span></label>`
+                <span><strong>Verzenden</strong><small>Vanaf ${money(PACKAGES[offer.package].cents)} · Printllocal regelt het label</small></span></label>`
             : ''}
         </div>
       </fieldset>
@@ -235,7 +235,7 @@ router.post('/betalen/:ref', (req, res, next) => {
   const order = getOrderFor(req.user, found.order.id);
   if (found.payment.proposal_id) {
     if (order.status === 'printing') flash(res, 'Bijbetaling geslaagd.');
-  } else if (order.status === 'paid') {
+  } else if (order.status === 'paid' || order.status === 'printing') {
     flash(res, 'Betaling geslaagd.');
   }
   res.redirect(303, `/bestellingen/${order.id}`);
@@ -286,7 +286,7 @@ function timeline(o) {
   if (o.status === 'cancelled' || o.status === 'awaiting_payment') return '';
   const steps = [
     ['Betaald', o.paid_at],
-    ['Wordt geprint', o.accepted_at],
+    [o.status === 'printing' && o.problem_at ? 'Probleem gemeld' : 'Wordt geprint', o.accepted_at],
     [o.delivery === 'pickup' ? 'Ligt klaar' : 'Verzonden', o.shipped_at],
     ['Ontvangen', o.completed_at],
   ];
@@ -310,7 +310,9 @@ function nextStep(o, review) {
   const pay = cust && o.status === 'awaiting_payment' ? openPayment(o.id) : null;
   // Bij een openstaand voorstel is de voorstelkaart de volgende stap; na een beoordeling is er niets meer te doen.
   if (o.status === 'paid' && o.has_proposal) return '';
-  if (cust && o.status === 'completed') return '';
+  if (o.role === 'admin') {
+    return html`<div class="notice notice-info">Je bekijkt deze bestelling als beheerder. Je kunt hier niets veranderen; beslis in het geschil.</div>`;
+  }
 
   const text = {
     awaiting_payment: 'Nog niet betaald. De aanbieder ziet je bestelling pas daarna.',
@@ -318,7 +320,7 @@ function nextStep(o, review) {
       ? `${o.provider_name} bekijkt nu je bestand. Bij een ja is je print over ± ${o.provider_lead_days} werkdagen klaar, bij een nee krijg je je geld terug.`
       : 'Nieuwe opdracht. Controleer het bestand voordat je accepteert.',
     printing: cust
-      ? o.problem_at ? `${o.provider_name} lost het probleem op.` : `${o.provider_name} is je print aan het maken.`
+      ? o.problem_at ? `Je hebt een probleem gemeld. ${o.provider_name} lost het op en levert opnieuw op. Je betaling blijft vaststaan tot het klopt.` : `${o.provider_name} is je print aan het maken.`
       : o.problem_at ? 'De klant meldde een probleem (zie de berichten). Los het op en lever opnieuw op.' : 'Klaar? Lever op: steun verwijderd, geen draadjes, klaar voor gebruik.',
     shipped: cust
       ? o.delivery === 'pickup'
@@ -327,8 +329,12 @@ function nextStep(o, review) {
       : o.delivery === 'pickup' && !o.handed_over_at
         ? `Meld hieronder wanneer ${o.customer_name} de print heeft opgehaald. ${RELEASE_TEXT_PICKUP}`
         : `Na de bevestiging van ${o.customer_name} krijg je ${money(o.payout_cents)}, of anders automatisch ${releaseText(o)}.`,
-    completed: `Afgerond. ${money(o.payout_cents)} is aan je uitbetaald.`,
-    cancelled: o.paid_at ? 'Geannuleerd. Het bedrag is teruggestort.' : 'Geannuleerd.',
+    completed: cust
+      ? `Afgerond${autoCompleted(o) ? ', omdat er geen reactie kwam' : ''}. ${o.provider_name} is betaald.`
+      : `Afgerond. ${money(o.payout_cents)} is aan je uitbetaald.`,
+    cancelled: o.paid_at
+      ? `Geannuleerd. ${money(o.total_cents)} is teruggestort; meestal staat het binnen een paar werkdagen op je rekening.`
+      : 'Geannuleerd.',
   }[o.status];
 
   const problemPhotos = !cust && o.status === 'printing' ? attachmentsOf({ orderId: o.id }, 'problem') : [];
@@ -344,7 +350,16 @@ function nextStep(o, review) {
           <button class="btn btn-primary btn-block">Accepteren</button>
         </form>`
       : ''}
-    ${can.includes('decline') ? actionButton(o, 'decline', 'Afwijzen', '', 'Deze opdracht afwijzen? De klant krijgt het bedrag terug.') : ''}
+    ${can.includes('decline')
+      ? html`<details class="advanced"><summary>Afwijzen</summary>
+          <form method="post" action="/bestellingen/${o.id}/actie" class="form">
+            <input type="hidden" name="actie" value="decline">
+            <label>Reden voor ${o.customer_name} <span class="muted">(optioneel)</span>
+              <input name="reden" maxlength="500" placeholder="Bijv. ik heb deze week geen tijd"></label>
+            <button class="btn btn-block" data-confirm="Deze opdracht afwijzen? De klant krijgt het bedrag terug.">Afwijzen, klant krijgt geld terug</button>
+          </form>
+        </details>`
+      : ''}
     ${can.includes('ship')
       ? html`<form method="post" action="/bestellingen/${o.id}/actie" class="form">
           <input type="hidden" name="actie" value="ship">
@@ -375,7 +390,31 @@ function nextStep(o, review) {
           </form>
         </details>`
       : ''}
+    ${cust && o.status === 'cancelled' ? html`<a class="btn btn-primary btn-block" href="${otherPrinterUrl(o)}">Kies een andere printer</a>` : ''}
     ${disputeBlock(o)}
+  </section>`;
+}
+
+/** Terug naar de prijzen met hetzelfde model en dezelfde keuzes, of een nieuwe aanvraag. */
+const otherPrinterUrl = (o) =>
+  o.model_token && !o.request_id
+    ? `/nieuw?${new URLSearchParams({ model: o.model_token, doel: o.purpose || '', materiaal: o.material, kwaliteit: o.quality, vulling: o.infill, schaal: o.scale_pct, aantal: o.quantity })}`
+    : '/aanvraag';
+
+const autoCompleted = (o) => !!get(`SELECT 1 FROM messages WHERE order_id = ? AND sender_id IS NULL AND body LIKE '%geen reactie binnen%'`, o.id);
+
+/** Na een geschil: wat er besloten is en wat dat voor het geld betekent. */
+function decisionCard(o) {
+  const d = get(`SELECT * FROM disputes WHERE order_id = ? AND status = 'resolved' ORDER BY id DESC`, o.id);
+  if (!d) return '';
+  const refund = d.refund_cents
+    ? o.role === 'provider' ? `${o.customer_name} kreeg ${money(d.refund_cents)} terug.` : `Je krijgt ${money(d.refund_cents)} terug.`
+    : '';
+  return html`<section class="card decision">
+    <h2>${config.siteName} heeft beslist</h2>
+    <p><strong>${DECISIONS[d.decision]}.</strong> ${refund}</p>
+    ${d.decision_note ? html`<p class="quote">“${d.decision_note}”</p>` : ''}
+    <a class="link" href="/geschillen/${d.id}">Bekijk het geschil</a>
   </section>`;
 }
 
@@ -397,17 +436,17 @@ const slicerFields = (o) => html`
 function disputeBlock(o) {
   const open = openDispute(o.id);
   if (open) {
-    return html`<a class="btn btn-block" href="/geschillen/${open.id}">${icon('chat')} Printlocal beslist: bekijk het geschil</a>`;
+    return html`<a class="btn btn-block" href="/geschillen/${open.id}">${icon('chat')} Printllocal beslist: bekijk het geschil</a>`;
   }
   if (!canOpenDispute(o)) return '';
   return html`<details class="advanced">
-    <summary>Komen jullie er niet uit? Laat Printlocal beslissen</summary>
+    <summary>Komen jullie er niet uit? Laat Printllocal beslissen</summary>
     <form method="post" action="/bestellingen/${o.id}/geschil" class="form">
-      <p class="hint">Jij en ${o.role === 'customer' ? o.provider_name : o.customer_name} doen allebei los van elkaar je verhaal, binnen ${STATEMENT_HOURS} uur. Daarna beslist Printlocal: opnieuw printen, (deels) geld terug of de klacht afwijzen. Tot dan staat de betaling vast.</p>
+      <p class="hint">Jij en ${o.role === 'customer' ? o.provider_name : o.customer_name} doen allebei los van elkaar je verhaal, binnen ${STATEMENT_HOURS} uur. Daarna beslist Printllocal: opnieuw printen, (deels) geld terug of de klacht afwijzen. Tot dan staat de betaling vast.</p>
       <label>Jouw kant van het verhaal
         <textarea name="verhaal" rows="4" maxlength="2000" required minlength="20"></textarea></label>
       ${photoPicker('Foto\'s')}
-      <button class="btn btn-block" data-confirm="Printlocal laten beslissen? Dit kun je niet terugdraaien.">Printlocal laten beslissen</button>
+      <button class="btn btn-block" data-confirm="Printllocal laten beslissen? Dit kun je niet terugdraaien.">Printllocal laten beslissen</button>
     </form>
   </details>`;
 }
@@ -499,6 +538,7 @@ function reviewSection(o, review, error) {
 function orderPage(req, res, o, { reviewError = '', proposalError = '' } = {}) {
   const review = reviewForOrder(o.id);
   const provider = o.role === 'provider';
+  const admin = o.role === 'admin';
   const conversation = get('SELECT id FROM conversations WHERE customer_id = ? AND provider_id = ?', o.customer_id, o.provider_id);
   const other = provider ? o.customer_name : o.provider_name;
   const s = o.scale_pct / 100;
@@ -506,8 +546,9 @@ function orderPage(req, res, o, { reviewError = '', proposalError = '' } = {}) {
   const events = orderEvents(o.id);
 
   const body = html`
-    ${pageHead(`${provider ? 'Opdracht' : 'Bestelling'} #${o.id}`, { back: `/bestellingen${provider ? '?rol=aanbieder' : '?rol=klant'}`, sub: `Geplaatst op ${dateShort(o.created_at)}` })}
+    ${pageHead(`${provider ? 'Opdracht' : 'Bestelling'} #${o.id}`, { back: admin ? adminBack(o) : `/bestellingen${provider ? '?rol=aanbieder' : '?rol=klant'}`, sub: admin ? `${o.customer_name} bij ${o.provider_name} · geplaatst op ${dateShort(o.created_at)}` : `Geplaatst op ${dateShort(o.created_at)}` })}
     ${nextStep(o, review)}
+    ${decisionCard(o)}
     ${proposalSection(o, proposalError)}
     ${timeline(o)}
     ${reviewSection(o, review, reviewError)}
@@ -524,7 +565,7 @@ function orderPage(req, res, o, { reviewError = '', proposalError = '' } = {}) {
         ${avatar(other)}
         <div class="offer-who">${provider ? html`<strong>${other}</strong>` : html`<a href="/aanbieders/${o.provider_id}"><strong>${other}</strong></a>`}
           <div class="meta">${o.delivery === 'pickup' ? `Ophalen in ${o.provider_city}` : 'Verzenden'}</div></div>
-        ${conversation
+        ${admin ? '' : conversation
           ? html`<a class="btn btn-small" href="/berichten/${conversation.id}">${icon('chat')} Bericht</a>`
           : !provider
             ? html`<form method="post" action="/berichten/start"><input type="hidden" name="aanbieder" value="${o.provider_id}"><button class="btn btn-small">${icon('chat')} Bericht</button></form>`
@@ -533,28 +574,65 @@ function orderPage(req, res, o, { reviewError = '', proposalError = '' } = {}) {
       ${o.address ? html`<p class="address"><strong>Bezorgadres</strong>\n${o.address}</p>` : ''}
     </section>
 
+    ${photoSection(o)}
     <section class="card">
       <dl class="price">
-        ${provider
+        ${provider || admin
           ? o.request_id ? '' : html`<div><dt>Materiaal</dt><dd>${money(o.material_cents)}</dd></div>
                  <div><dt>Printtijd</dt><dd>${money(o.machine_cents)}</dd></div>
                  <div><dt>Starttarief</dt><dd>${money(o.startup_cents)}</dd></div>`
           : o.shipping_cents ? html`<div><dt>Print</dt><dd>${money(o.total_cents - o.shipping_cents)}</dd></div>` : ''}
-        ${o.shipping_cents ? html`<div><dt>${provider ? 'Verzendlabel (betaalt Printlocal)' : 'Verzending'}</dt><dd>${provider ? '− ' : ''}${money(o.shipping_cents)}</dd></div>` : ''}
-        <div class="price-total"><dt>${provider ? 'Betaald door klant' : 'Totaal'}</dt><dd>${money(o.total_cents)}</dd></div>
-        ${provider
+        ${o.shipping_cents ? html`<div><dt>${provider || admin ? `Verzendlabel (betaalt ${config.siteName})` : 'Verzending'}</dt><dd>${provider || admin ? '− ' : ''}${money(o.shipping_cents)}</dd></div>` : ''}
+        <div class="price-total"><dt>${provider || admin ? 'Betaald door klant' : 'Totaal'}</dt><dd>${money(o.total_cents)}</dd></div>
+        ${o.refunded_cents && o.status !== 'cancelled'
+          ? provider || admin
+            ? html`<div><dt>Terug aan klant (geschil)</dt><dd>− ${money(o.refunded_cents)}</dd></div>`
+            : html`<div><dt>Terugbetaald</dt><dd>− ${money(o.refunded_cents)}</dd></div>
+                   <div class="price-total"><dt>Netto betaald</dt><dd>${money(o.total_cents - o.refunded_cents)}</dd></div>`
+          : ''}
+        ${provider || admin
           ? html`<div><dt>Commissie ${config.siteName} (${config.platformFeePct}%)</dt><dd>− ${money(o.fee_cents)}</dd></div>
-                 <div class="price-total"><dt>Jij ontvangt</dt><dd>${money(o.payout_cents)}</dd></div>`
+                 <div class="price-total"><dt>${admin ? 'Printer ontvangt' : 'Jij ontvangt'}</dt><dd>${money(o.status === 'cancelled' ? 0 : o.payout_cents)}</dd></div>`
           : ''}
       </dl>
     </section>
+    ${admin && conversation ? conversationLog(conversation.id) : ''}
     ${events.length > 1
-      ? html`<details class="advanced"><summary>Verloop</summary>
+      ? html`<details class="advanced"${admin ? html` open` : ''}><summary>Verloop</summary>
           <ol class="events">${events.map((e) => html`<li><span class="muted">${dateShort(e.created_at)}</span> ${e.body}</li>`)}</ol>
         </details>`
       : ''}
     ${cancelLink(o)}`;
   res.send(layout(req, { title: `${provider ? 'Opdracht' : 'Bestelling'} #${o.id}`, body, active: 'orders' }));
+}
+
+const adminBack = (o) => {
+  const d = get('SELECT id FROM disputes WHERE order_id = ? ORDER BY id DESC', o.id);
+  return d ? `/geschillen/${d.id}` : '/beheer';
+};
+
+/** Foto's van het opleveren en van een probleem, voor wie ze nog niet in de volgende stap ziet. */
+function photoSection(o) {
+  // Wat al in de volgende stap staat, tonen we hier niet nog een keer.
+  const delivery = o.role === 'customer' && o.status === 'shipped' ? [] : attachmentsOf({ orderId: o.id }, 'delivery');
+  const problem = o.role === 'provider' && o.status === 'printing' ? [] : attachmentsOf({ orderId: o.id }, 'problem');
+  if (!delivery.length && !problem.length) return '';
+  return html`<section class="card">
+    ${delivery.length ? html`<h2>Bij het opleveren</h2>${photoStrip(delivery)}` : ''}
+    ${problem.length ? html`<h2>Bij het probleem</h2>${photoStrip(problem)}` : ''}
+  </section>`;
+}
+
+/** Het gesprek tussen klant en printer, alleen-lezen voor de beheerder. */
+function conversationLog(conversationId) {
+  const messages = all(
+    `SELECT m.body, m.created_at, m.sender_id, u.name FROM messages m LEFT JOIN users u ON u.id = m.sender_id
+      WHERE m.conversation_id = ? ORDER BY m.id DESC LIMIT 60`,
+    conversationId,
+  ).reverse();
+  return html`<details class="advanced" open><summary>Gesprek tussen klant en printer</summary>
+    <ol class="events">${messages.map((m) => html`<li><span class="muted">${dateShort(m.created_at)}</span> ${m.sender_id ? html`<strong>${m.name}:</strong> ` : ''}${m.body}</li>`)}</ol>
+  </details>`;
 }
 
 router.get('/bestellingen/:id', (req, res, next) => {

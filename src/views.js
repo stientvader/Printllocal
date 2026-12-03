@@ -4,6 +4,18 @@ import { html, raw, number } from './html.js';
 import { config } from './config.js';
 import { CITIES } from './cities.js';
 import { unreadCount } from './services/chat.js';
+import { get } from './db.js';
+
+/** Nieuwe, nog niet geaccepteerde opdrachten plus open aanvragen van de laatste twee weken zonder eigen offerte. */
+function providerTodoCount(providerId, userId) {
+  return get(
+    `SELECT (SELECT COUNT(*) FROM orders o WHERE o.provider_id = ? AND o.status = 'paid'
+               AND NOT EXISTS (SELECT 1 FROM proposals pr WHERE pr.order_id = o.id AND pr.status = 'open'))
+          + (SELECT COUNT(*) FROM requests r WHERE r.status = 'open' AND r.customer_id != ? AND r.created_at >= datetime('now', '-14 days')
+               AND NOT EXISTS (SELECT 1 FROM offers f WHERE f.request_id = r.id AND f.provider_id = ?)) AS n`,
+    providerId, userId, providerId,
+  ).n;
+}
 import { statusLabel, statusTone } from './services/orders.js';
 
 const ICONS = {
@@ -58,12 +70,15 @@ export function layout(req, { title, body, active = '', scripts = [], immersive 
   const user = req.user;
   const unread = user ? unreadCount(user.id) : 0;
   const badge = unread ? html`<span class="badge-count">${unread > 9 ? '9+' : unread}</span>` : '';
+  // Aanbieders: nieuwe opdrachten en open aanvragen zonder offerte, zodat ze die niet missen.
+  const todo = user?.provider_id ? providerTodoCount(user.provider_id, user.id) : 0;
+  const todoBadge = todo ? html`<span class="badge-count">${todo > 9 ? '9+' : todo}</span>` : '';
   const tabs = user
     ? [
         ['home', '/', 'Home', 'home'],
         ['print', '/nieuw', 'Printen', 'cube'],
         // Voor een aanbieder is het dashboard met opdrachten het hoofdscherm.
-        user.provider_id ? ['orders', '/aanbieder', 'Opdrachten', 'list'] : ['orders', '/bestellingen', 'Bestellingen', 'list'],
+        user.provider_id ? ['orders', '/aanbieder', 'Opdrachten', 'list', todoBadge] : ['orders', '/bestellingen', 'Bestellingen', 'list'],
         ['chat', '/berichten', 'Berichten', 'chat', badge],
         ['account', '/account', 'Account', 'user'],
       ]
@@ -95,7 +110,7 @@ ${config.demo ? html`<div class="demo-strip">Demo · betalingen zijn gesimuleerd
     <a href="/nieuw"${current('print')}>Printen</a>
     <a href="/aanbieders"${current('providers')}>Aanbieders</a>
     ${user
-      ? html`<a href="${user.provider_id ? '/aanbieder' : '/bestellingen'}"${current('orders')}>${user.provider_id ? 'Opdrachten' : 'Bestellingen'}</a>
+      ? html`<a href="${user.provider_id ? '/aanbieder' : '/bestellingen'}"${current('orders')}>${user.provider_id ? html`Opdrachten ${todoBadge}` : 'Bestellingen'}</a>
              <a href="/berichten"${current('chat')}>Berichten ${badge}</a>
              <a href="/account"${current('account')}>Account</a>`
       : html`<a href="/inloggen"${current('account')}>Inloggen</a>`}

@@ -26,7 +26,7 @@ function loginPage(req, res, { error = '', email = '' } = {}) {
       ${config.demo
         ? html`<div class="card demo-logins">
             <strong>Demo-accounts</strong>
-            <p class="muted small">Wachtwoord voor beide: <code>${DEMO_PASSWORD}</code></p>
+            <p class="muted small">Wachtwoord voor alle drie: <code>${DEMO_PASSWORD}</code></p>
             ${DEMO_ACCOUNTS.map((a) => html`<form method="post" action="/inloggen">
               <input type="hidden" name="next" value="${next}">
               <input type="hidden" name="email" value="${a.email}">

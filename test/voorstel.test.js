@@ -83,6 +83,8 @@ test('voorbereiding: aanbieder met drie materialen en een betaalde bestelling in
   await provider.post('/aanbieder/materialen', { form: { materiaal: 'ASA', prijs: '90', kleuren: 'zwart' } }); // duurder
   await provider.post('/aanbieder/materialen', { form: { materiaal: 'ABS', prijs: '10', kleuren: '' } }); // goedkoper, geen kleuren
   await provider.post('/aanbieder/materialen', { form: { materiaal: 'RESIN', prijs: '60', kleuren: 'grijs' } }); // geen resinprinter
+  await provider.post('/aanbieder/tarieven', { form: { uurtarief: '1,50', starttarief: '2,50', levertijd: '3', ophalen: '1', verzenden: '1' } });
+  await provider.post('/aanbieder/beschikbaar', { form: { beschikbaar: '1' } });
   ctx.providerId = get('SELECT id FROM providers').id;
 
   await customer.register('Karin Klant', 'karin@example.com');
@@ -153,7 +155,7 @@ test('klant ziet het voorstel; duurder materiaal vraagt eerst een bijbetaling', 
   assert.equal(order.status, 'printing', 'akkoord op het voorstel is meteen de acceptatie');
   assert.equal(order.total_cents, ctx.proposal.total_cents);
   assert.equal(order.total_cents, order.material_cents + order.machine_cents + order.startup_cents + order.shipping_cents);
-  assert.equal(order.payout_cents, order.total_cents - order.shipping_cents - order.fee_cents, 'verzendlabel is voor Printlocal');
+  assert.equal(order.payout_cents, order.total_cents - order.shipping_cents - order.fee_cents, 'verzendlabel is voor Printllocal');
   assert.equal(get(`SELECT SUM(amount_cents) AS s FROM payments WHERE order_id = ? AND status = 'paid'`, ctx.id).s, order.total_cents, 'betaald is precies de nieuwe prijs');
   assert.equal(get('SELECT status FROM proposals WHERE id = ?', ctx.proposal.id).status, 'accepted');
 });

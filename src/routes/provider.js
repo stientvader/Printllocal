@@ -32,25 +32,75 @@ function int(value, label, min, max) {
 
 /** "1,50" of "1.50" euro -> 150 cent */
 function euros(value, label, minEur, maxEur) {
-  const n = Number(String(value ?? '').trim().replace(',', '.'));
-  if (!Number.isFinite(n) || n < minEur || n > maxEur) throw new ValidationError(`${label} moet tussen € ${minEur} en € ${maxEur} liggen.`);
+  const s = String(value ?? '').replace(/[€\s]|euro/gi, '').replace(',', '.');
+  if (!s) throw new ValidationError(`Vul ${label.toLowerCase()} in, bijv. 2,50.`);
+  const n = Number(s);
+  if (!Number.isFinite(n)) throw new ValidationError(`${label}: typ alleen een bedrag, bijv. 2,50.`);
+  if (n < minEur || n > maxEur) throw new ValidationError(`${label} moet tussen € ${minEur} en € ${maxEur} liggen.`);
   return Math.round(n * 100);
 }
 
 const euroValue = (cents) => (cents / 100).toFixed(2).replace('.', ',');
 
 /** Voert een formulieractie uit en gaat terug naar de instellingen, met melding. */
-const settingsAction = (handler, okMessage) => (req, res) => {
+const settingsAction = (handler, okMessage, section = '') => (req, res) => {
   if (!req.user.provider_id) return res.redirect(303, '/aanbieder');
+  let next = req.body.terug === 'dashboard' ? '/aanbieder' : '/aanbieder/profiel';
   try {
-    handler(req, req.user.provider_id);
-    flash(res, okMessage);
+    next = handler(req, req.user.provider_id) || next;
+    flash(res, typeof okMessage === 'function' ? okMessage(req) : okMessage);
   } catch (err) {
     if (!(err instanceof ValidationError)) throw err;
+    // Op de instellingenpagina tonen we de fout bij het formulier zelf, met wat er was ingevuld.
+    if (section && req.body.terug !== 'dashboard') return profilePage(req, res.status(400), { section, error: err.message, values: req.body });
     flash(res, err.message, 'error');
   }
-  res.redirect(303, req.body.terug === 'dashboard' ? '/aanbieder' : '/aanbieder/profiel');
+  res.redirect(303, next);
 };
+
+/** Wat een nieuwe aanbieder nog moet doen voordat klanten hem zien. */
+function setupSteps(p) {
+  return [
+    ['Printer toevoegen', p.printer_count > 0],
+    ['Materiaal met prijs per kg', !!p.material_keys],
+    ['Tarieven nakijken en opslaan', !!p.rates_confirmed],
+  ];
+}
+const setupDone = (p) => setupSteps(p).every(([, done]) => done);
+
+function setupNotice(p) {
+  if (p.available) return '';
+  if (!setupDone(p)) {
+    return html`<section class="card setup">
+      <h2>Je profiel is nog niet zichtbaar</h2>
+      <ol class="checklist">${setupSteps(p).map(([label, done]) => html`<li class="${done ? 'is-done' : ''}">${label}</li>`)}</ol>
+      <p class="hint">Daarna zet je jezelf aan en zien klanten je prijs.</p>
+    </section>`;
+  }
+  return '';
+}
+
+/** Voorbeeldprijs bij de tarieven: zo ziet de aanbieder wat de klant betaalt en wat hij overhoudt. */
+const EXAMPLE = { grams: 50, hours: 3 };
+function rateExample(p, materials, values) {
+  const kg = materials[0]?.price_per_kg_cents ?? 2500;
+  const others = get(
+    `SELECT COUNT(*) AS n, MIN(hourly_rate_cents) AS h1, MAX(hourly_rate_cents) AS h2, MIN(startup_fee_cents) AS s1, MAX(startup_fee_cents) AS s2
+       FROM providers WHERE available = 1 AND id != ?`,
+    p.id,
+  );
+  const hourly = Math.round(Number(String(values.uurtarief ?? '').replace(',', '.')) * 100) || p.hourly_rate_cents;
+  const startup = Math.round(Number(String(values.starttarief ?? '').replace(',', '.')) * 100) || p.startup_fee_cents;
+  const total = Math.round((EXAMPLE.grams * kg) / 1000 + EXAMPLE.hours * hourly + startup);
+  const net = total - Math.round((total * config.platformFeePct) / 100);
+  return html`<div class="rate-example" data-rate-example data-kg="${kg}" data-grams="${EXAMPLE.grams}" data-hours="${EXAMPLE.hours}" data-pct="${config.platformFeePct}">
+    <p>Voorbeeld: een print van ${EXAMPLE.grams} gram die ${EXAMPLE.hours} uur duurt${materials[0] ? ` in ${MATERIALS[materials[0].material]?.label ?? ''}` : ''}.
+      De klant betaalt <strong data-ex-total>${money(total)}</strong>, jij krijgt <strong data-ex-net>${money(net)}</strong>.</p>
+    ${others.n >= 3
+      ? html`<p class="hint">Andere printers vragen ${money(others.h1)} tot ${money(others.h2)} per uur en ${money(others.s1)} tot ${money(others.s2)} starttarief.</p>`
+      : ''}
+  </div>`;
+}
 
 // ---------------------------------------------------------------- start / dashboard
 
@@ -72,26 +122,26 @@ router.get('/aanbieder', (req, res) => {
   if (!req.user.provider_id) return startPage(req, res);
   const p = getProvider(req.user.provider_id);
   const orders = ordersAsProvider(p.id);
-  const todo = orders.filter((o) => o.status === 'paid' || o.status === 'printing');
+  const todo = orders.filter((o) => o.status === 'paid' || o.status === 'printing' || (o.status === 'shipped' && o.delivery === 'pickup' && !o.handed_over_at));
   const openRequests = openRequestsFor(p).filter((r) => !r.myOffer).length;
   const sum = (statuses) => orders.filter((o) => statuses.includes(o.status)).reduce((t, o) => t + o.payout_cents, 0);
-  const missing = [p.printer_count ? '' : 'een printer', p.material_keys ? '' : 'een materiaal'].filter(Boolean);
+  const ready = setupDone(p);
 
   const body = html`
     ${pageHead('Opdrachten', { sub: p.display_name })}
-    ${missing.length
-      ? html`<div class="notice notice-warn">Je profiel is nog niet zichtbaar voor klanten. Voeg ${missing.join(' en ')} toe.
-          <a class="link" href="/aanbieder/profiel">Profiel afmaken</a></div>`
-      : ''}
+    ${setupNotice(p)}
+    ${ready && !p.available && !orders.length ? html`<a class="btn btn-block" href="/aanbieder/profiel">Profiel afmaken</a>` : ''}
 
     <section class="card availability">
-      <div><strong>${p.available ? 'Je bent beschikbaar' : 'Je staat op pauze'}</strong>
-        <div class="meta">${p.available ? `Levertijd ± ${p.lead_time_days} werkdagen` : 'Geen nieuwe opdrachten'}</div></div>
-      <form method="post" action="/aanbieder/beschikbaar">
-        <input type="hidden" name="terug" value="dashboard">
-        <input type="hidden" name="beschikbaar" value="${p.available ? '0' : '1'}">
-        <button class="btn btn-small">${p.available ? 'Pauzeer' : 'Hervat'}</button>
-      </form>
+      <div><strong>${p.available ? 'Je bent beschikbaar' : orders.length ? 'Je staat op pauze' : 'Je staat nog uit'}</strong>
+        <div class="meta">${p.available ? `Levertijd ± ${p.lead_time_days} werkdagen` : ready ? 'Klanten zien je pas als je jezelf aanzet' : 'Maak eerst je profiel af'}</div></div>
+      ${p.available || ready
+        ? html`<form method="post" action="/aanbieder/beschikbaar">
+            <input type="hidden" name="terug" value="dashboard">
+            <input type="hidden" name="beschikbaar" value="${p.available ? '0' : '1'}">
+            <button class="btn btn-small${p.available ? '' : ' btn-accent'}">${p.available ? 'Pauzeer' : orders.length ? 'Hervat' : 'Zet me aan'}</button>
+          </form>`
+        : html`<a class="btn btn-small" href="/aanbieder/profiel">Afmaken</a>`}
     </section>
 
     <div class="tiles">
@@ -125,8 +175,8 @@ router.post('/aanbieder/start', (req, res) => {
     const city = String(req.body.plaats || '');
     if (!isCity(city)) throw new ValidationError('Kies een plaats uit de lijst.');
     const bio = text(req.body.bio, 'De tekst over jou', { max: 600 });
-    run('INSERT INTO providers (user_id, display_name, city, bio) VALUES (?, ?, ?, ?)', req.user.id, name, city, bio);
-    flash(res, 'Je profiel is aangemaakt. Voeg nu je printer en materialen toe.');
+    run('INSERT INTO providers (user_id, display_name, city, bio, available, rates_confirmed) VALUES (?, ?, ?, ?, 0, 0)', req.user.id, name, city, bio);
+    flash(res, 'Je profiel is aangemaakt. Voeg nu je printer, materialen en tarieven toe.');
     res.redirect(303, '/aanbieder/profiel');
   } catch (err) {
     if (!(err instanceof ValidationError)) throw err;
@@ -141,12 +191,19 @@ const removeButton = (action, label) => html`
 
 router.get('/aanbieder/profiel', (req, res) => {
   if (!req.user.provider_id) return res.redirect('/aanbieder');
+  profilePage(req, res);
+});
+
+function profilePage(req, res, { section = '', error = '', values = {} } = {}) {
   const p = getProvider(req.user.provider_id);
   const printers = printersOf(p.id);
   const materials = materialsOf(p.id);
+  const at = (name) => (section === name ? errorBox(error) : '');
+  const v = (name, key, fallback) => (section === name && values[key] !== undefined ? values[key] : fallback);
 
   const body = html`
     ${pageHead('Mijn aanbod', { back: '/aanbieder' })}
+    ${setupNotice(p)}
 
     <section>
       <h2>Printers</h2>
@@ -155,10 +212,11 @@ router.get('/aanbieder/profiel', (req, res) => {
             <div><strong>${pr.name}</strong><div class="meta">${TECH_LABELS[pr.technology]} · ${pr.build_x} × ${pr.build_y} × ${pr.build_z} mm</div></div>
             ${removeButton(`/aanbieder/printers/${pr.id}/verwijderen`, `${pr.name} verwijderen`)}</li>`)}</ul>`
         : ''}
-      <details class="advanced"${printers.length ? '' : html` open`}>
+      <details class="advanced"${printers.length && section !== 'printer' ? '' : html` open`}>
         <summary>Printer toevoegen</summary>
       <form method="post" action="/aanbieder/printers" class="form">
-        <label>Merk en model<input name="naam" required maxlength="60" placeholder="Bijv. Prusa MK4"></label>
+        ${at('printer')}
+        <label>Merk en model<input name="naam" value="${v('printer', 'naam', '')}" required maxlength="60" placeholder="Bijv. Prusa MK4"></label>
         <label>Techniek<select name="techniek">${Object.entries(TECH_LABELS).map(([k, l]) => html`<option value="${k}">${l}</option>`)}</select></label>
         <fieldset>
           <legend>Bouwvolume in mm</legend>
@@ -181,14 +239,15 @@ router.get('/aanbieder/profiel', (req, res) => {
               <div class="meta">${splitColors(m.colors).join(', ') || 'Geen kleuren opgegeven'}</div></div>
             ${removeButton(`/aanbieder/materialen/${m.id}/verwijderen`, `${MATERIALS[m.material]?.label ?? m.material} verwijderen`)}</li>`)}</ul>`
         : ''}
-      <details class="advanced"${materials.length ? '' : html` open`}>
+      <details class="advanced"${materials.length >= 2 && section !== 'materiaal' ? '' : html` open`}>
         <summary>Materiaal toevoegen of aanpassen</summary>
       <form method="post" action="/aanbieder/materialen" class="form">
+        ${at('materiaal')}
         <div class="row-2">
-          <label>Materiaal<select name="materiaal">${Object.entries(MATERIALS).map(([k, m]) => html`<option value="${k}">${m.label}</option>`)}</select></label>
-          <label>Prijs per kg (€)<input name="prijs" required inputmode="decimal" placeholder="40,00"></label>
+          <label>Materiaal<select name="materiaal">${Object.entries(MATERIALS).map(([k, m]) => html`<option value="${k}"${v('materiaal', 'materiaal', '') === k ? html` selected` : ''}>${m.label}</option>`)}</select></label>
+          <label>Prijs per kg (€)<input name="prijs" value="${v('materiaal', 'prijs', '')}" required inputmode="decimal" placeholder="40,00"></label>
         </div>
-        <label>Kleuren<input name="kleuren" maxlength="200" placeholder="zwart, wit, rood">
+        <label>Kleuren<input name="kleuren" value="${v('materiaal', 'kleuren', '')}" maxlength="200" placeholder="zwart, wit, rood">
           <span class="hint">Met komma's ertussen.</span></label>
         <button class="btn btn-primary">Opslaan</button>
       </form>
@@ -196,34 +255,39 @@ router.get('/aanbieder/profiel', (req, res) => {
     </section>
 
     <section>
-      <h2>Tarieven en levering</h2>
+      <h2 id="tarieven">Tarieven en levering</h2>
       <form method="post" action="/aanbieder/tarieven" class="form card">
+        ${at('tarieven')}
         <p class="hint">Prijs voor de klant: gewicht × prijs per kg + printtijd × uurtarief + starttarief. Daar gaat ${config.platformFeePct}% commissie af.</p>
         <div class="row-2">
-          <label>Uurtarief (€)<input name="uurtarief" value="${euroValue(p.hourly_rate_cents)}" required inputmode="decimal"></label>
-          <label>Starttarief (€)<input name="starttarief" value="${euroValue(p.startup_fee_cents)}" required inputmode="decimal"></label>
+          <label>Uurtarief (€)<input name="uurtarief" value="${v('tarieven', 'uurtarief', euroValue(p.hourly_rate_cents))}" required inputmode="decimal">
+            <span class="hint">Voor de printer en stroom.</span></label>
+          <label>Starttarief (€)<input name="starttarief" value="${v('tarieven', 'starttarief', euroValue(p.startup_fee_cents))}" required inputmode="decimal">
+            <span class="hint">Per opdracht: voorbereiden en nawerk.</span></label>
         </div>
-        <label>Levertijd in werkdagen<input type="number" name="levertijd" value="${p.lead_time_days}" required min="1" max="30" inputmode="numeric"></label>
+        ${rateExample(p, materials, section === 'tarieven' ? values : {})}
+        <label>Levertijd in werkdagen<input type="number" name="levertijd" value="${v('tarieven', 'levertijd', p.lead_time_days)}" required min="1" max="30" inputmode="numeric"></label>
         <label class="check"><input type="checkbox" name="ophalen" value="1"${checked(p.offers_pickup)}> Klanten kunnen ophalen in ${p.city}</label>
         <label class="check"><input type="checkbox" name="verzenden" value="1"${checked(p.offers_shipping)}> Ik verzend ook</label>
-        <p class="hint">Verzenden: Printlocal regelt en betaalt het label. Jij pakt in en brengt het naar een afgiftepunt.</p>
+        <p class="hint">Verzenden: Printllocal regelt en betaalt het label. Jij pakt in en brengt het naar een afgiftepunt.</p>
         <label>Opmerking op je profiel <span class="muted">(optioneel)</span>
           <input name="opmerking" value="${p.availability_note}" maxlength="140" placeholder="Bijv. ik print vooral in het weekend"></label>
-        <button class="btn btn-primary">Opslaan</button>
+        <button class="btn btn-primary">${p.rates_confirmed ? 'Opslaan' : 'Tarieven opslaan'}</button>
       </form>
     </section>
 
     <section>
       <h2>Profiel</h2>
       <form method="post" action="/aanbieder/profiel" class="form card">
-        <label>Naam op je profiel<input name="naam" value="${p.display_name}" required maxlength="60"></label>
+        ${at('profiel')}
+        <label>Naam op je profiel<input name="naam" value="${v('profiel', 'naam', p.display_name)}" required maxlength="60"></label>
         <label>Plaats${citySelect('plaats', p.city)}</label>
         <label>Over jou<textarea name="bio" rows="4" maxlength="600">${p.bio}</textarea></label>
         <button class="btn btn-primary">Opslaan</button>
       </form>
     </section>`;
   res.send(layout(req, { title: 'Mijn aanbod', body, active: 'account' }));
-});
+}
 
 router.post('/aanbieder/profiel', settingsAction((req, id) => {
   const name = text(req.body.naam, 'een naam', { min: 2, max: 60 });
@@ -231,7 +295,7 @@ router.post('/aanbieder/profiel', settingsAction((req, id) => {
   if (!isCity(city)) throw new ValidationError('Kies een plaats uit de lijst.');
   const bio = text(req.body.bio, 'De tekst over jou', { max: 600 });
   run('UPDATE providers SET display_name = ?, city = ?, bio = ? WHERE id = ?', name, city, bio, id);
-}, 'Je profiel is opgeslagen.'));
+}, 'Je profiel is opgeslagen.', 'profiel'));
 
 router.post('/aanbieder/tarieven', settingsAction((req, id) => {
   const b = req.body;
@@ -248,11 +312,19 @@ router.post('/aanbieder/tarieven', settingsAction((req, id) => {
     text(b.opmerking, 'De opmerking', { max: 140 }),
     id,
   );
-}, 'Je tarieven zijn opgeslagen.'));
+  const first = !getProvider(id).rates_confirmed;
+  run('UPDATE providers SET rates_confirmed = 1 WHERE id = ?', id);
+  // De eerste keer: terug naar het dashboard, waar hij zichzelf aanzet.
+  if (first && setupDone(getProvider(id))) return '/aanbieder';
+}, (req) => (setupDone(getProvider(req.user.provider_id)) && !getProvider(req.user.provider_id).available
+  ? 'Je tarieven zijn opgeslagen. Je profiel is klaar: zet jezelf aan om opdrachten te krijgen.'
+  : 'Je tarieven zijn opgeslagen.'), 'tarieven'));
 
 router.post('/aanbieder/beschikbaar', settingsAction((req, id) => {
-  run('UPDATE providers SET available = ? WHERE id = ?', req.body.beschikbaar === '1' ? 1 : 0, id);
-}, 'Je beschikbaarheid is aangepast.'));
+  const on = req.body.beschikbaar === '1';
+  if (on && !setupDone(getProvider(id))) throw new ValidationError('Maak eerst je profiel af: een printer, een materiaal en je tarieven.');
+  run('UPDATE providers SET available = ? WHERE id = ?', on ? 1 : 0, id);
+}, (req) => (req.body.beschikbaar === '1' ? 'Je staat aan. Klanten zien nu je prijzen.' : 'Je staat op pauze. Lopende opdrachten gaan gewoon door.')));
 
 router.post('/aanbieder/printers', settingsAction((req, id) => {
   const b = req.body;
@@ -263,7 +335,7 @@ router.post('/aanbieder/printers', settingsAction((req, id) => {
     id, text(b.naam, 'het merk en model', { min: 2, max: 60 }), b.techniek,
     int(b.x, 'De breedte', 20, 2000), int(b.y, 'De diepte', 20, 2000), int(b.z, 'De hoogte', 20, 2000),
   );
-}, 'Printer toegevoegd.'));
+}, 'Printer toegevoegd.', 'printer'));
 
 // provider_id in de WHERE: je kunt alleen je eigen printers en materialen verwijderen.
 router.post('/aanbieder/printers/:id/verwijderen', settingsAction((req, id) => {
@@ -281,7 +353,7 @@ router.post('/aanbieder/materialen', settingsAction((req, id) => {
      ON CONFLICT (provider_id, material) DO UPDATE SET price_per_kg_cents = excluded.price_per_kg_cents, colors = excluded.colors`,
     id, material, price, colors,
   );
-}, 'Materiaal opgeslagen.'));
+}, 'Materiaal opgeslagen.', 'materiaal'));
 
 router.post('/aanbieder/materialen/:id/verwijderen', settingsAction((req, id) => {
   run('DELETE FROM provider_materials WHERE id = ? AND provider_id = ?', Number(req.params.id), id);

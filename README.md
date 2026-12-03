@@ -50,7 +50,7 @@ controles dat buitenstaanders niet bij andermans bestellingen, bestanden of gesp
   zijn optioneel. Aanbieders sturen een offerte met prijs, levertijd en toelichting; de klant kiest en
   betaalt, en daarna loopt het als elke bestelling.
 - **Geschillen**: komen klant en aanbieder er niet uit, dan doen ze los van elkaar hun verhaal (binnen
-  48 uur, pas zichtbaar als beide er zijn) en beslist een beheerder van Printlocal op `/beheer`:
+  48 uur, pas zichtbaar als beide er zijn) en beslist een beheerder van Printllocal op `/beheer`:
   opnieuw printen, (deels) geld terug of klacht afwijzen. Beheerders staan in `ADMIN_EMAILS` (of
   `users.is_admin`); in de demo is dat `beheer@demo.nl`.
 - **Zelflerend prijsmodel**: de schatting rekent steunmateriaal onder overhangen mee en corrigeert zich
@@ -58,7 +58,7 @@ controles dat buitenstaanders niet bij andermans bestellingen, bestanden of gesp
   De factoren staan op de beheerpagina.
 - **Verzenden**: zoals bij Vinted kies je een pakketmaat (klein € 5,95, middel € 9,95, groot € 14,95).
   Met een 3D-bestand stelt de app de kleinste maat voor die past; bij een idee geeft de klant de grootte
-  aan en bevestigt de aanbieder die. Printlocal regelt het label. Zie `docs/onderzoek-verzenden.md`.
+  aan en bevestigt de aanbieder die. Printllocal regelt het label. Zie `docs/onderzoek-verzenden.md`.
 - **Opleveren en afhandelen**: de aanbieder levert op met een foto van de print, en bij verzenden met
   een track & trace-code. De klant bevestigt de ontvangst of meldt een probleem; dan gaat de bestelling
   terug naar de aanbieder en blijft de betaling vaststaan. Zonder reactie wordt de aanbieder betaald:

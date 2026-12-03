@@ -11,7 +11,7 @@ import { saveAttachment, attachmentFor, attachmentPath, attachmentsOf } from '..
 import {
   createRequest, getRequestFor, openRequestsFor, offersOf, submitOffer, withdrawOffer, closeRequest, acceptOffer, MIN_OFFER_CENTS,
 } from '../services/requests.js';
-import { ensureConversation } from '../services/chat.js';
+import { ensureConversation, addMessage } from '../services/chat.js';
 import { getProvider, materialsOf } from '../services/providers.js';
 import { MATERIALS, LIMITS, PACKAGES } from '../../shared/estimate.js';
 import { packagePicker } from './orders.js';
@@ -121,8 +121,20 @@ router.get('/aanvragen', (req, res) => {
 
 // ---------------------------------------------------------------- één aanvraag
 
+/** Voor een aanbieder na sluiting: is zijn offerte gekozen of niet? */
+function offerOutcome(r) {
+  const mine = r.myOffer;
+  if (mine?.status === 'accepted') {
+    const order = get(`SELECT id FROM orders WHERE request_id = ? AND provider_id = ? AND paid_at IS NOT NULL ORDER BY id DESC`, r.id, mine.provider_id);
+    return html`<div class="notice notice-ok">Je offerte is gekozen.${order ? html` <a class="link" href="/bestellingen/${order.id}">Naar de opdracht</a>` : ''}</div>`;
+  }
+  const text = mine?.status === 'withdrawn' ? 'Je hebt je offerte ingetrokken.' : r.status === 'accepted' ? 'De klant koos een andere offerte.' : 'De klant heeft deze aanvraag gesloten.';
+  return html`<div class="notice notice-info">${text}${mine ? ` Jouw offerte was ${money(mine.price_cents)}.` : ''}</div>`;
+}
+
 function requestPage(req, res, r, { error = '', values = {} } = {}) {
-  const photos = attachmentsOf({ requestId: r.id });
+  // Na sluiting ziet een aanbieder die niet gekozen is de foto's van de klant niet meer.
+  const photos = r.role === 'customer' || r.status === 'open' ? attachmentsOf({ requestId: r.id }) : [];
   const customer = r.role === 'customer';
   const offers = customer ? offersOf(r) : [];
 
@@ -142,7 +154,7 @@ function requestPage(req, res, r, { error = '', values = {} } = {}) {
       ${r.status === 'open' ? '' : html`<div class="notice notice-ok">${r.status === 'accepted' ? 'Je hebt een offerte gekozen.' : 'Deze aanvraag is gesloten.'}</div>`}
       <section>
         <h2>${offers.length ? `${offers.length} ${offers.length === 1 ? 'offerte' : 'offertes'}` : 'Nog geen offertes'}</h2>
-        ${offers.length ? '' : html`<p class="muted">Je krijgt een bericht zodra er een binnenkomt.</p>`}
+        ${offers.length ? '' : html`<p class="muted">Printers in de buurt zien je aanvraag nu. Je krijgt een bericht zodra er een offerte binnenkomt.</p>`}
         ${errorBox(error)}
         <div class="stack">${offers.map((f) => html`
           <article class="card offer">
@@ -152,11 +164,14 @@ function requestPage(req, res, r, { error = '', values = {} } = {}) {
                 <a href="/aanbieders/${f.provider_id}"><strong>${f.provider_name}</strong></a>
                 <div class="meta">${rating(f.rating, f.review_count)} · ${f.provider_city}${f.distanceKm != null ? ` · ${f.distanceKm} km` : ''}</div>
               </div>
-              <div class="offer-price">${money(f.price_cents + (r.delivery === 'shipping' ? PACKAGES[f.package || 'klein'].cents : 0))}</div>
+              <div class="offer-side">
+                <div class="offer-price">${money(f.price_cents + (r.delivery === 'shipping' ? PACKAGES[f.package || 'klein'].cents : 0))}</div>
+                ${r.budget_cents && f.price_cents > r.budget_cents ? html`<span class="tag tag-over">Boven je budget</span>` : ''}
+              </div>
             </div>
             <p class="quote">“${f.message}”</p>
             <div class="offer-foot">
-              <p class="meta">Klaar in ± ${f.lead_days} ${f.lead_days === 1 ? 'dag' : 'dagen'} · ${MATERIALS[f.material].label}${f.color ? `, ${f.color}` : ''}<br>${r.delivery === 'shipping' ? `Incl. ${money(PACKAGES[f.package || 'klein'].cents)} verzenden (${PACKAGES[f.package || 'klein'].label.toLowerCase()})` : 'Ophalen'}</p>
+              <p class="meta">${r.model_id ? '' : 'Inclusief tekenen · '}Klaar in ± ${f.lead_days} ${f.lead_days === 1 ? 'werkdag' : 'werkdagen'} · ${MATERIALS[f.material].label}${f.color ? `, ${f.color}` : ''}<br>${r.delivery === 'shipping' ? `Incl. ${money(PACKAGES[f.package || 'klein'].cents)} verzenden (${PACKAGES[f.package || 'klein'].label.toLowerCase()})` : 'Ophalen'}</p>
               ${r.status === 'open'
                 ? html`<form method="post" action="/aanvragen/${r.id}/kies"><input type="hidden" name="offerte" value="${f.id}"><button class="btn btn-primary" aria-label="Kies ${f.provider_name}">Kies</button></form>`
                 : f.status === 'accepted' ? html`<span class="badge badge-ok">Gekozen</span>` : ''}
@@ -170,16 +185,17 @@ function requestPage(req, res, r, { error = '', values = {} } = {}) {
     const own = materialsOf(req.user.provider_id).map((m) => m.material);
     const v = { prijs: mine ? (mine.price_cents / 100).toFixed(2).replace('.', ',') : '', levertijd: mine?.lead_days ?? '', materiaal: mine?.material ?? own[0] ?? 'PLA', kleur: mine?.color ?? '', bericht: mine?.message ?? '', ...values };
     main = html`
+      ${r.status !== 'open' ? offerOutcome(r) : ''}
       ${summary}
-      <form method="post" action="/aanvragen/${r.id}/vraag"><button class="btn btn-block">${icon('chat')} Stel de klant een vraag</button></form>
+      ${r.status === 'open' ? html`<form method="post" action="/aanvragen/${r.id}/vraag"><button class="btn btn-block">${icon('chat')} Stel de klant een vraag</button></form>` : ''}
       ${r.status === 'open'
         ? html`<section>
             <h2>${mine?.status === 'open' ? 'Je offerte' : 'Doe een offerte'}</h2>
             ${errorBox(error)}
             <form method="post" action="/aanvragen/${r.id}/offerte" class="form card">
               <div class="row-2">
-                <label>Prijs (€)<input name="prijs" value="${v.prijs}" required inputmode="decimal" placeholder="Bijv. 24,50"></label>
-                <label>Klaar in (dagen)<input type="number" name="levertijd" value="${v.levertijd}" required min="1" max="60" inputmode="numeric"></label>
+                <label>Prijs (€)<input name="prijs" value="${v.prijs}" required inputmode="decimal" placeholder="Bijv. 24,50" data-net="${config.platformFeePct}"></label>
+                <label>Klaar in (werkdagen)<input type="number" name="levertijd" value="${v.levertijd}" required min="1" max="60" inputmode="numeric"></label>
               </div>
               <div class="row-2">
                 <label>Materiaal<select name="materiaal">${Object.entries(MATERIALS).map(([key, m]) => html`<option value="${key}"${selected(key === v.materiaal)}>${m.label}</option>`)}</select></label>
@@ -188,12 +204,13 @@ function requestPage(req, res, r, { error = '', values = {} } = {}) {
               <label>Wat doe je voor deze prijs?
                 <textarea name="bericht" rows="3" maxlength="1000" required minlength="10" placeholder="Bijv. ik teken het onderdeel na van je foto en print het in PETG.">${v.bericht}</textarea></label>
               ${r.delivery === 'shipping' ? packagePicker(mine?.package || r.package || 'klein', null) : ''}
-              <p class="hint">Je prijs is voor tekenen en printen. ${r.delivery === 'shipping' ? 'Verzenden betaalt de klant er los bij; Printlocal regelt het label. ' : ''}Minimaal ${money(MIN_OFFER_CENTS)}; er gaat ${config.platformFeePct}% commissie af.</p>
+              <p class="net" data-net-out aria-live="polite"></p>
+              <p class="hint">Je prijs is voor ${r.model_id ? 'het printen' : 'tekenen en printen'}${r.budget_cents ? html`; de klant heeft een budget van <strong>${money(r.budget_cents)}</strong>` : ''}. ${r.delivery === 'shipping' ? `Verzenden betaalt de klant er los bij; ${config.siteName} regelt het label. ` : ''}Minimaal ${money(MIN_OFFER_CENTS)}; er gaat ${config.platformFeePct}% commissie af.</p>
               <button class="btn btn-primary">${mine?.status === 'open' ? 'Offerte bijwerken' : 'Offerte sturen'}</button>
             </form>
             ${mine?.status === 'open' ? html`<form method="post" action="/aanvragen/${r.id}/offerte/intrekken"><button class="btn btn-link">Offerte intrekken</button></form>` : ''}
           </section>`
-        : html`<div class="notice notice-warn">Deze aanvraag is gesloten.</div>`}`;
+        : ''}`;
   }
 
   const body = html`${pageHead(customer ? 'Je aanvraag' : 'Aanvraag', { back: customer ? '/bestellingen?rol=klant' : '/aanvragen', sub: `Geplaatst op ${dateShort(r.created_at)}` })}${main}`;
@@ -241,6 +258,10 @@ router.post('/aanvragen/:id/sluiten', action((req, id) => {
 // Een aanbieder mag de klant van een open aanvraag aanschrijven: die vroeg er zelf om.
 router.post('/aanvragen/:id/vraag', (req, res, next) => {
   const request = getRequestFor(req.user, Number(req.params.id));
-  if (!request || request.role !== 'provider') return next();
-  res.redirect(303, `/berichten/${ensureConversation(request.customer_id, req.user.provider_id)}`);
+  if (!request || request.role !== 'provider' || request.status !== 'open') return next();
+  const conversation = ensureConversation(request.customer_id, req.user.provider_id);
+  // Een regel in het gesprek, zodat klant en printer weten over welke aanvraag het gaat (en erheen kunnen).
+  const last = get('SELECT request_id FROM messages WHERE conversation_id = ? ORDER BY id DESC LIMIT 1', conversation);
+  if (last?.request_id !== request.id) addMessage(conversation, null, `Vraag over de aanvraag “${request.title}”`, { requestId: request.id, actorId: req.user.id });
+  res.redirect(303, `/berichten/${conversation}`);
 });

@@ -2,7 +2,7 @@ import { get, all, run, tx } from '../db.js';
 import { config } from '../config.js';
 import { money } from '../html.js';
 import { isCity, distanceKm } from '../cities.js';
-import { ValidationError } from './quotes.js';
+import { ValidationError, checkAddress } from './quotes.js';
 import { parseBrief, tokensFrom, linkAttachments, copyRequestAttachments } from './briefs.js';
 import { ensureConversation, addMessage } from './chat.js';
 import { createPayment, cancelOpenPayments } from './payments.js';
@@ -42,7 +42,7 @@ export function createRequest(user, src) {
   const city = String(src.plaats ?? '');
   if (!isCity(city)) throw new ValidationError('Kies je plaats, dan vinden we aanbieders in de buurt.');
   const address = delivery === 'shipping' ? String(src.adres ?? '').trim().slice(0, 300) : '';
-  if (delivery === 'shipping' && address.length < 10) throw new ValidationError('Vul een volledig verzendadres in.');
+  if (delivery === 'shipping') checkAddress(address);
 
   const quantity = Number(src.aantal ?? 1);
   if (!Number.isInteger(quantity) || quantity < 1 || quantity > LIMITS.quantityMax) throw new ValidationError(`Aantal moet tussen 1 en ${LIMITS.quantityMax} liggen.`);
@@ -111,10 +111,10 @@ export function submitOffer(user, requestId, src) {
     if (!request || request.role !== 'provider') throw new ValidationError('Aanvraag niet gevonden.');
     if (request.status !== 'open') throw new ValidationError('Deze aanvraag is gesloten.');
 
-    const price = Number(String(src.prijs ?? '').trim().replace(',', '.'));
+    const price = Number(String(src.prijs ?? '').replace(/[€\s]/g, '').replace(',', '.'));
     if (!Number.isFinite(price) || price * 100 < MIN_OFFER_CENTS || price > 10000) throw new ValidationError(`De prijs moet minimaal ${money(MIN_OFFER_CENTS)} zijn.`);
     const leadDays = Number(src.levertijd);
-    if (!Number.isInteger(leadDays) || leadDays < 1 || leadDays > 60) throw new ValidationError('De levertijd moet tussen 1 en 60 dagen liggen.');
+    if (!Number.isInteger(leadDays) || leadDays < 1 || leadDays > 60) throw new ValidationError('De levertijd moet tussen 1 en 60 werkdagen liggen.');
     const material = String(src.materiaal);
     if (!Object.hasOwn(MATERIALS, material)) throw new ValidationError('Kies een materiaal.');
     const color = String(src.kleur ?? '').trim().slice(0, 40);
@@ -129,7 +129,7 @@ export function submitOffer(user, requestId, src) {
          material = excluded.material, color = excluded.color, message = excluded.message, package = excluded.package, status = 'open'`,
       request.id, user.provider_id, cents, leadDays, material, color, message, pkg,
     );
-    notify(request, user.provider_id, user.id, `Offerte voor “${request.title}”: ${money(cents)}, klaar in ± ${leadDays} ${leadDays === 1 ? 'dag' : 'dagen'}`);
+    notify(request, user.provider_id, user.id, `Offerte voor “${request.title}”: ${money(cents)}, klaar in ± ${leadDays} ${leadDays === 1 ? 'werkdag' : 'werkdagen'}`);
   });
 }
 
@@ -168,7 +168,7 @@ export function acceptOffer(user, requestId, offerId) {
     }
 
     const feeCents = Math.round((offer.price_cents * config.platformFeePct) / 100);
-    // Verzenden komt bovenop de offerte; het label is voor Printlocal, niet voor de aanbieder.
+    // Verzenden komt bovenop de offerte; het label is voor Printllocal, niet voor de aanbieder.
     const shippingCents = request.delivery === 'shipping' ? PACKAGES[offer.package || 'klein'].cents : 0;
     const id = run(
       `INSERT INTO orders (model_id, request_id, customer_id, provider_id, material, color, quality, infill, scale_pct, quantity, purpose, brief,
@@ -186,9 +186,12 @@ export function acceptOffer(user, requestId, offerId) {
 
 /** Aangeroepen zodra de bestelling uit een aanvraag is betaald. */
 export function settleRequest(order) {
-  const request = get('SELECT * FROM requests WHERE id = ?', order.request_id);
+  const request = get(`${REQUEST_SQL} WHERE r.id = ?`, order.request_id);
   if (!request) return;
+  const others = all(`SELECT provider_id FROM offers WHERE request_id = ? AND provider_id != ? AND status = 'open'`, request.id, order.provider_id);
   run(`UPDATE requests SET status = 'accepted' WHERE id = ?`, request.id);
   run(`UPDATE offers SET status = CASE WHEN provider_id = ? THEN 'accepted' ELSE 'declined' END WHERE request_id = ? AND status = 'open'`, order.provider_id, request.id);
+  // Wie niet gekozen is, hoort dat ook, en wacht niet tevergeefs.
+  for (const o of others) notify(request, o.provider_id, null, `${request.customer_name ?? 'De klant'} koos een andere offerte voor “${request.title}”. Bedankt voor je offerte!`);
   copyRequestAttachments(request.id, order.id);
 }

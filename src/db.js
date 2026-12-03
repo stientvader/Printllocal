@@ -175,7 +175,7 @@ CREATE TABLE IF NOT EXISTS attachments (
   created_at TEXT NOT NULL DEFAULT (datetime('now'))
 );
 
--- Geschil: klant en aanbieder komen er niet uit, Printlocal beslist.
+-- Geschil: klant en aanbieder komen er niet uit, Printllocal beslist.
 CREATE TABLE IF NOT EXISTS disputes (
   id INTEGER PRIMARY KEY,
   order_id INTEGER NOT NULL REFERENCES orders(id),
@@ -305,6 +305,10 @@ if (db.prepare('PRAGMA table_info(orders)').all().find((c) => c.name === 'model_
   }
 }
 addColumn('payments', 'proposal_id', 'INTEGER');
+// Wat de klant na een geschil terugkreeg (deels of helemaal), voor op de bestelpagina.
+addColumn('orders', 'refunded_cents', 'INTEGER NOT NULL DEFAULT 0');
+// Een nieuwe aanbieder gaat pas live als hij zijn tarieven zelf heeft gezien en opgeslagen.
+addColumn('providers', 'rates_confirmed', 'INTEGER NOT NULL DEFAULT 1');
 
 const statements = new Map();
 function statement(sql) {

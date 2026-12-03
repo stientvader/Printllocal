@@ -1,12 +1,13 @@
 import { get, all, run, tx } from '../db.js';
 import { money } from '../html.js';
+import { config } from '../config.js';
 import { ValidationError } from './quotes.js';
 import { getOrderFor, openDispute, notify } from './orders.js';
 import { refundPayment, refundPart } from './payments.js';
 import { tokensFrom, linkAttachments } from './briefs.js';
 
 // Geschillen: als klant en aanbieder er na een probleemmelding niet uitkomen, beslist
-// Printlocal. Beide kanten schrijven eerst los van elkaar hun verhaal ("pitch"), zonder
+// Printllocal. Beide kanten schrijven eerst los van elkaar hun verhaal ("pitch"), zonder
 // dat ze dat van de ander zien; zo reageert niemand alleen op de ander. Daarna komen beide
 // verhalen in beeld, kan de beheerder vragen stellen in een gesprek met z'n drieën, en beslist hij.
 
@@ -45,8 +46,8 @@ export function openNewDispute(user, orderId, src) {
       order.id, user.id, statement, `+${STATEMENT_HOURS} hours`,
     ).lastInsertRowid;
     linkAttachments(user.id, tokensFrom(src.foto), { orderId: order.id, kind: 'problem' });
-    addDisputeMessage(id, null, `${side === 'customer' ? order.customer_name : order.provider_name} vraagt Printlocal om te beslissen.`);
-    notify(order, user.id, `Geschil geopend bij bestelling #${order.id}: Printlocal beslist`);
+    addDisputeMessage(id, null, `${side === 'customer' ? order.customer_name : order.provider_name} vraagt Printllocal om te beslissen.`);
+    notify(order, user.id, `Geschil geopend bij bestelling #${order.id}: Printllocal beslist`);
     return id;
   });
 }
@@ -115,10 +116,12 @@ export function decideDispute(admin, id, src) {
 
     let refundCents = 0;
     const order = get('SELECT * FROM orders WHERE id = ?', d.order_id);
+    // Een deel terug gaat over de printprijs; het verzendlabel is al gebruikt. Alles terug kan met 'refund'.
+    const printCents = order.total_cents - order.shipping_cents;
     if (decision === 'partial') {
-      refundCents = Math.round(Number(String(src.bedrag ?? '').replace(',', '.')) * 100);
-      if (!Number.isFinite(refundCents) || refundCents < 1 || refundCents >= order.total_cents) {
-        throw new ValidationError(`Vul een bedrag in tussen € 0,01 en ${money(order.total_cents - 1)}.`);
+      refundCents = Math.round(Number(String(src.bedrag ?? '').replace(/[€\s]/g, '').replace(',', '.')) * 100);
+      if (!Number.isFinite(refundCents) || refundCents < 1 || refundCents >= printCents) {
+        throw new ValidationError(`Vul een bedrag in tussen € 0,01 en ${money(printCents - 1)} (de printprijs). Alles terug? Kies "Geld terug aan de klant".`);
       }
     }
 
@@ -126,13 +129,14 @@ export function decideDispute(admin, id, src) {
       run(`UPDATE orders SET status = 'printing', shipped_at = NULL, handed_over_at = NULL WHERE id = ?`, order.id);
     } else if (decision === 'refund') {
       refundCents = order.total_cents;
-      run(`UPDATE orders SET status = 'cancelled', cancelled_at = datetime('now') WHERE id = ?`, order.id);
+      run(`UPDATE orders SET status = 'cancelled', cancelled_at = datetime('now'), refunded_cents = ? WHERE id = ?`, refundCents, order.id);
       refundPayment(order.id);
     } else {
       if (decision === 'partial') {
         refundPart(order.id, refundCents);
-        // Het teruggestorte deel gaat van de uitbetaling af; de commissie blijft.
-        run('UPDATE orders SET payout_cents = MAX(0, payout_cents - ?) WHERE id = ?', refundCents, order.id);
+        // Het teruggestorte deel gaat van de printprijs af; de commissie geldt alleen nog over wat overblijft.
+        const feeCents = Math.round(((printCents - refundCents) * config.platformFeePct) / 100);
+        run('UPDATE orders SET refunded_cents = ?, fee_cents = ?, payout_cents = ? WHERE id = ?', refundCents, feeCents, printCents - refundCents - feeCents, order.id);
       }
       run(`UPDATE orders SET status = 'completed', completed_at = datetime('now') WHERE id = ?`, order.id);
     }
@@ -144,7 +148,7 @@ export function decideDispute(admin, id, src) {
     const summary = `${DECISIONS[decision]}${refundCents && decision === 'partial' ? ` (${money(refundCents)})` : ''}`;
     addDisputeMessage(d.id, null, `Beslissing: ${summary}. ${note}`);
     const full = getOrderFor({ id: d.customer_id }, d.order_id);
-    notify(full, admin.id, `Printlocal heeft beslist over bestelling #${d.order_id}: ${summary}`);
+    notify(full, admin.id, `Printllocal heeft beslist over bestelling #${d.order_id}: ${summary}`);
   });
 }
 

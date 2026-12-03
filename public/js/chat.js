@@ -56,7 +56,13 @@ input.addEventListener('keydown', (e) => {
 form.addEventListener('submit', async (e) => {
   e.preventDefault();
   const text = input.value.trim();
-  if (!text) return;
+  if (!text) {
+    // Alleen spaties: veld leegmaken, zodat duidelijk is dat er nog niets staat.
+    input.value = '';
+    autosize();
+    input.focus();
+    return;
+  }
   input.value = '';
   autosize();
   try {

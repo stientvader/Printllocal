@@ -563,3 +563,22 @@ body.immersive { padding-bottom: 0; }
 @media (prefers-reduced-motion: reduce) {
   * { transition: none !important; scroll-behavior: auto !important; }
 }
+
+/* ---------------------------------------------------------------- na de simulaties */
+/* Lange namen zonder spaties mogen een pagina niet breder maken dan het scherm. */
+.offer-who, .order-card, .conversation-body, .chat-head, .row-between > *, .page-head h1 { min-width: 0; overflow-wrap: anywhere; }
+.tag-pref { background: var(--pine-soft); }
+.tag-over { background: var(--pink-soft); white-space: nowrap; }
+.net { margin: 0; font-weight: 750; }
+.net:empty { display: none; }
+.rate-example { border: var(--edge); border-radius: 14px; background: var(--sun-soft); padding: 12px 14px; display: grid; gap: 6px; }
+.rate-example p { margin: 0; }
+.decision h2 { margin-top: 0; }
+.setup h2 { margin-top: 0; }
+.checklist { margin: 0; padding: 0; list-style: none; display: grid; gap: 8px; }
+.checklist li { display: flex; gap: 10px; align-items: center; font-weight: 650; }
+.checklist li::before { content: ""; flex: none; width: 20px; height: 20px; border-radius: 50%; border: var(--edge); background: #fff; }
+.checklist li.is-done { color: var(--muted); text-decoration: line-through; text-decoration-color: var(--pink); }
+.checklist li.is-done::before { background: var(--pine) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20'%3E%3Cpath d='M5 10.5l3 3 7-7' fill='none' stroke='%23fff7ea' stroke-width='2.5' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") center/16px no-repeat; }
+.notice-info { background: #fff; }
+.page-head > div { min-width: 0; }

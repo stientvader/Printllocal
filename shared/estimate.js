@@ -114,7 +114,7 @@ export function fits(size, build) {
 }
 
 // Verzenden zoals bij Vinted: je kiest een pakketmaat, elke maat heeft een vaste prijs.
-// Printlocal koopt het label; de aanbieder pakt in en brengt het weg. Bij een bestelling met
+// Printllocal koopt het label; de aanbieder pakt in en brengt het weg. Bij een bestelling met
 // 3D-bestand stelt de app de kleinste maat voor waar de print in past; kleiner kiezen kan niet.
 // Prijzen = label (MyParcel/Sendcloud) + piektoeslag + verpakking, incl. btw, afgerond
 // (onderzoek december 2026, zie docs/onderzoek-verzenden.md). "Groot" is een aanname.

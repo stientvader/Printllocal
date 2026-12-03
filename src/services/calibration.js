@@ -16,15 +16,18 @@ import { ValidationError } from './quotes.js';
 // het model niet op één rare meting, maar leert het wel bij elke opdracht.
 
 const K = 8; // hoe sterk een groep met weinig metingen naar zijn bovenliggende groep getrokken wordt
+// Per materiaal trekken we harder naar het geheel: met een handvol metingen zou anders toeval
+// beslissen dat bijvoorbeeld PETG goedkoper wordt dan PLA, terwijl de prijs per kilo hoger is.
+const K_GROUP = 20;
 const WINDOW = 300; // alleen de meest recente metingen tellen: printers en slicers veranderen
 const OUTLIER = Math.log(3); // een meting die meer dan 3× afwijkt is vrijwel zeker een tikfout
 const CLAMP = [0.5, 2.5];
 
 let cache = null;
 
-const shrink = (logs, parent) => {
+const shrink = (logs, parent, k = K) => {
   const sum = logs.reduce((t, l) => t + (l - parent), 0);
-  return parent + sum / (logs.length + K);
+  return parent + sum / (logs.length + k);
 };
 const clamp = (f) => Math.min(CLAMP[1], Math.max(CLAMP[0], f));
 
@@ -35,12 +38,12 @@ function build() {
     t: Math.log(r.act_minutes / r.est_minutes),
   }));
   const groups = new Map();
-  const fit = (subset, parent) => ({
+  const fit = (subset, parent, k = K_GROUP) => ({
     n: subset.length,
-    w: shrink(subset.filter((r) => Math.abs(r.w) < OUTLIER).map((r) => r.w), parent.w),
-    t: shrink(subset.filter((r) => Math.abs(r.t) < OUTLIER).map((r) => r.t), parent.t),
+    w: shrink(subset.filter((r) => Math.abs(r.w) < OUTLIER).map((r) => r.w), parent.w, k),
+    t: shrink(subset.filter((r) => Math.abs(r.t) < OUTLIER).map((r) => r.t), parent.t, k),
   });
-  const root = fit(rows, { w: 0, t: 0 });
+  const root = fit(rows, { w: 0, t: 0 }, K);
   groups.set('*', root);
   for (const material of Object.keys(MATERIALS)) {
     const mat = fit(rows.filter((r) => r.material === material), root);

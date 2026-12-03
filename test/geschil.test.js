@@ -1,4 +1,4 @@
-// Geschil met Printlocal als scheidsrechter, het zelflerende prijsmodel en de verzendregels.
+// Geschil met Printllocal als scheidsrechter, het zelflerende prijsmodel en de verzendregels.
 
 import test, { before, after } from 'node:test';
 import assert from 'node:assert/strict';
@@ -63,6 +63,8 @@ test('voorbereiding: betaalde, opgeleverde bestelling met een probleem', async (
   await provider.post('/aanbieder/start', { form: { naam: 'Piets Printservice', plaats: 'Utrecht', bio: '' } });
   await provider.post('/aanbieder/printers', { form: { naam: 'Testprinter', techniek: 'FDM', x: '220', y: '220', z: '250' } });
   await provider.post('/aanbieder/materialen', { form: { materiaal: 'PLA', prijs: '40', kleuren: 'zwart' } });
+  await provider.post('/aanbieder/tarieven', { form: { uurtarief: '1,50', starttarief: '2,50', levertijd: '3', ophalen: '1', verzenden: '1' } });
+  await provider.post('/aanbieder/beschikbaar', { form: { beschikbaar: '1' } });
   await customer.register('Karin Klant', 'karin@example.com');
   await admin.register('De Baas', 'baas@example.com');
   await outsider.register('Otto Onbekend', 'otto@example.com');
@@ -131,7 +133,12 @@ test('alleen een beheerder beslist; deels terug verlaagt de uitbetaling', async 
 
   const order = get('SELECT * FROM orders');
   assert.equal(order.status, 'completed');
-  assert.equal(order.payout_cents, before - 200);
+  // De commissie geldt alleen nog over wat de printer overhoudt.
+  const print = order.total_cents - order.shipping_cents;
+  assert.equal(order.fee_cents, Math.round((print - 200) * 0.1));
+  assert.equal(order.payout_cents, print - 200 - order.fee_cents);
+  assert.ok(order.payout_cents > before - 200);
+  assert.equal(order.refunded_cents, 200);
   assert.equal(get(`SELECT amount_cents FROM payments WHERE method = 'terugbetaling'`).amount_cents, 200);
   assert.equal(get('SELECT decision FROM disputes').decision, 'partial');
   assert.ok((await (await customer.get(ctx.url)).text()).includes('Deel van het geld terug'));
