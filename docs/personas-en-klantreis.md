@@ -50,6 +50,19 @@
 - **Wil:** vaste stroom opdrachten zonder zelf te adverteren, reviews die haar zichtbaar maken.
 - **Angst:** prijsbederf door hobbyisten die alles voor kostprijs doen.
 
+## Persona – ontwerpers
+
+### 5. "Lisa", ontwerper op MakerWorld/Printables
+- Publiceert modellen op MakerWorld, Printables of Thangs; soms duizenden downloads.
+- Verdient daar weinig (punten/beloningen, tips, betaalde modellen).
+- Veel van haar modellen hebben een **niet-commerciële licentie**: anderen mogen ze niet zomaar printen en verkopen.
+- **Wil:** geld verdienen als iemand haar ontwerp laat printen, bekendheid, en controle over wie haar werk commercieel print.
+- **Rol voor Printlocal:**
+  1. **Gelicentieerde catalogus**: Lisa zet haar modellen op Printlocal; bij elke print krijgt zij een vast bedrag of percentage (royalty). Dat lost het licentieprobleem op voor Sanne én de printers.
+  2. **Ontwerper voor Mark**: Lisa kan ontwerpopdrachten aannemen (foto/idee → model).
+  3. **Marketingkanaal**: Lisa linkt vanaf haar MakerWorld-pagina naar "laat dit printen via Printlocal".
+- ⚠️ Controleren: wat staan de voorwaarden van MakerWorld/Printables toe over links naar externe printdiensten?
+
 ---
 
 ## Klantreis – Sanne (met bestand)
@@ -87,6 +100,23 @@ Verschilt in stap 2–4:
 | **Groeien** | Verzamelt reviews en badges | Meer opdrachten voor goede printers, "maker van de maand" |
 
 ---
+
+## Prijsvorming tussen klant en printer
+
+### Hoe anderen het doen ⚠️ (tarieven globaal, actuele cijfers controleren)
+| Platform | Model | Fees |
+|---|---|---|
+| **Fiverr** | Verkoper zet vaste **pakketten** (Basic/Standard/Premium); klant koopt direct. Maatwerk via een "custom offer" in de chat. | Verkoper betaalt ca. 20%; koper betaalt een servicefee (ca. 5–6%, plus extra bij kleine orders). |
+| **Upwork** | Klant plaatst een opdracht; freelancers sturen **voorstellen** (bieden kost "Connects", betaalde credits). Vaste prijs met mijlpalen of uurtarief. | Freelancer betaalt een variabel percentage (ca. 0–15%); klant betaalt een marketplace fee. |
+| **Werkspot** | Klant plaatst klus, vakmensen **betalen per lead** om te reageren. | Platform verdient aan de vakman, niet per transactie. |
+| **Uber** | Platform bepaalt de prijs, chauffeur accepteert of niet. | Platform neemt een groot percentage. |
+
+### Voorstel voor Printlocal: hybride "Fiverr voor standaard, Upwork voor maatwerk"
+1. **Printer stelt eenmalig een tariefformule in**: starttarief + €/gram per materiaal + €/printuur + afwerking + verzendopties.
+2. **Platform berekent per printer automatisch de prijs** (gewicht en printtijd via de slicer) en toont de klant direct een lijst met echte prijzen, levertijd, afstand en reviews. Geen wachttijd → past bij "snel".
+3. **Biedingen alleen voor maatwerk** (Mark: ontwerp nodig, grote of afwijkende opdrachten). Printers/ontwerpers sturen een voorstel met prijs en levertijd.
+4. **Minimumprijs** per opdracht (bijv. €10) om prijsbederf en onrendabele kleine orders te voorkomen.
+5. **Fees aan beide kanten, klein houden**: bijv. klant €1,50 servicekosten + printer 10–15% commissie. Royalty voor de ontwerper bovenop de printprijs.
 
 ## Spanningen om te bespreken
 
