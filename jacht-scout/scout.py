@@ -157,6 +157,47 @@ def advertenties_uit_html(html: str, basis_url: str, bron: dict) -> list[dict]:
     return list(gevonden.values())
 
 
+BLOK = {"div", "p", "li", "ul", "ol", "table", "tbody", "tr", "td", "th", "section", "article", "main", "body",
+        "html", "h1", "h2", "h3", "h4", "h5", "h6", "dl", "dd", "dt", "blockquote", "form", "figure"}
+
+
+def blokken_uit_html(html: str, basis_url: str, bron: dict) -> list[dict]:
+    """Voor pagina's zonder link per advertentie: elk tekstblok is een kandidaat.
+
+    De laatste tussenkop (h1/h2) gaat als [rubriek] voor de tekst, zodat de
+    inschatting 'Verhuring' van 'Honden' kan onderscheiden.
+    """
+    bouwer = BoomBouwer()
+    bouwer.feed(html)
+    uit: list[dict] = []
+    kop = [""]
+
+    def blokkinderen(k):
+        return [c for c in k.kinderen if isinstance(c, Knoop) and c.tag in BLOK and c.tekst()]
+
+    def loop(k: Knoop):
+        if k.tag in ONZICHTBAAR or k.tag in NAVIGATIE:
+            return
+        kinderen = blokkinderen(k)
+        tekst = k.tekst()
+        is_eindblok = k.tag in BLOK and len(tekst) <= 900 and all(not blokkinderen(c) for c in kinderen)
+        if is_eindblok:
+            if k.tag in {"h1", "h2"} or (len(tekst) < 40 and any(c.tag in {"h1", "h2"} for c in kinderen)):
+                kop[0] = tekst
+            elif len(tekst) >= 40:
+                sleutel = hashlib.sha1(tekst.encode()).hexdigest()[:10]
+                voorvoegsel = f"[{kop[0]}] " if kop[0] else ""
+                uit.append({"titel": (voorvoegsel + tekst)[:110], "url": f"{basis_url}#{sleutel}",
+                            "context": (voorvoegsel + tekst)[:900]})
+            return
+        for c in k.kinderen:
+            if isinstance(c, Knoop):
+                loop(c)
+
+    loop(bouwer.wortel)
+    return uit
+
+
 # ---------------------------------------------------------------- inschatting
 
 def schat_in(item: dict, bron: dict, profiel: dict) -> tuple[int, list[str]]:
@@ -168,19 +209,13 @@ def schat_in(item: dict, bron: dict, profiel: dict) -> tuple[int, list[str]]:
     def raak(lijst):
         return [w for w in lijst if w.lower() in tekst]
 
-    for naam, punten in (("type_sterk", 25), ("type_goed", 12), ("regio_dichtbij", 20), ("wild_voorkeur", 8)):
+    # concurrent = iemand die zelf jachtgelegenheid zoekt; ruis = geen jachtkans
+    for naam, punten in (("type_sterk", 25), ("type_goed", 12), ("regio_dichtbij", 20), ("wild_voorkeur", 8),
+                         ("gunstig", 10), ("regio_ver", -20), ("concurrent", -35), ("ruis", -30)):
         treffers = raak(regels.get(naam, []))
         if treffers:
             score += punten
-            redenen.append(f"+{punten} {naam}: {', '.join(treffers[:4])}")
-    treffers = raak(regels.get("concurrent", []))
-    if treffers:  # iemand anders zoekt zelf jachtgelegenheid: geen aanbod
-        score -= 35
-        redenen.append(f"-35 waarschijnlijk een zoekende jager: {', '.join(treffers[:3])}")
-    treffers = raak(regels.get("ruis", []))
-    if treffers:
-        score -= 30
-        redenen.append(f"-30 waarschijnlijk geen jachtkans: {', '.join(treffers[:3])}")
+            redenen.append(f"{punten:+d} {naam}: {', '.join(treffers[:4])}")
     score += int(bron.get("gewicht", 0))
     return max(0, min(100, score)), redenen
 
@@ -258,7 +293,8 @@ def main(argv=None) -> int:
                 regel.update(status="overgeslagen", detail="robots.txt staat ophalen niet toe")
                 verslag.append(regel)
                 continue
-            items = advertenties_uit_html(haal_op(bron["url"]), bron["url"], bron)
+            uittrekker = blokken_uit_html if bron.get("soort") == "pagina" else advertenties_uit_html
+            items = uittrekker(haal_op(bron["url"]), bron["url"], bron)
         except urllib.error.HTTPError as e:
             regel.update(status="fout", detail=f"HTTP {e.code}")
             verslag.append(regel)

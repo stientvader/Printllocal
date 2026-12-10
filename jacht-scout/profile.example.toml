@@ -17,12 +17,23 @@ budget_per_jaar = 0   # 0 = onbekend
 type_sterk = [
   "combinant", "medejager", "mede-jager", "jachtcombinatie", "meejagen", "jachtgast",
   "begehungsschein", "jagdbeteiligung", "mitpächter", "mitjäger", "jagdgelegenheit",
-  "pirschbezirk", "jagderlaubnis", "action de chasse", "actionnaire",
+  "pirschbezirk", "jagderlaubnis", "action de chasse", "actionnaire", "jagdmöglichkeit",
+  "abschussvergabe", "parten", "places de chasseurs", "chasse à remettre",
 ]
 type_goed = [
   "jachtgelegenheid", "jachtveld", "jachtrecht", "afschot", "faunabeheer", "schadebestrijding",
   "drijfjacht", "drückjagd", "ansitz", "verpachtung", "jagdpacht", "verpachting", "battue",
-  "abschuss", "standplatz",
+  "abschuss", "standplatz", "verhuring", "bewegungsjagd", "ansitzjagd", "société de chasse",
+]
+# Past bij een klein budget: gratis of in ruil voor hulp in het veld.
+gunstig = [
+  "unentgeltlich", "kostenlos", "gegen mithilfe", "mithilfe", "revierarbeit", "jungjäger willkommen", "für jungjäger",
+  "gratis", "kosteloos", "in ruil voor", "hulp gezocht",
+]
+# Te ver voor de opgegeven reistijd.
+regio_ver = [
+  "bayern", "bayerischer", "tirol", "österreich", "brandenburg", "prignitz", "mecklenburg",
+  "sachsen-anhalt", "thüringen", "baden-württemberg", "schwarzwald", "landkreis ffb", "uckermark",
 ]
 regio_dichtbij = [
   # Nederland langs de grens
@@ -33,7 +44,10 @@ regio_dichtbij = [
   "steinfurt", "bentheim", "emsland", "leer", "ostfriesland", "nrw", "nordrhein",
   # België langs de grens
   "antwerpen", "kempen", "turnhout", "maaseik", "voeren", "oost-vlaanderen", "west-vlaanderen",
-  "liège", "luik",
+  "liège", "luik", "hageland", "ardennen", "ardennes",
+  # binnen een paar uur rijden
+  "niedersachsen", "eifel", "sauerland", "osnabrück", "oldenburg", "heidekreis", "mosel",
+  "noord-holland", "utrecht", "flevoland", "veluwe", "friesland",
 ]
 wild_voorkeur = [
   "ree", "reewild", "rehwild", "zwijn", "schwarzwild", "sanglier", "damhert", "damwild",
@@ -48,4 +62,5 @@ concurrent = [
 ruis = [
   "jachtkleding", "te koop", "kijker", "richtkijker", "geweerkoffer", "zielfernrohr",
   "jachtopleiding", "cursus", "vacature", "stellenangebot", "zeiljacht", "motorjacht",
+  "[honden]", "pups", "teef", "teven", "reuen", "verrekijker", "[allerlei]", "vraagprijs",
 ]
