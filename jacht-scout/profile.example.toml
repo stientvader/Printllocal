@@ -1,0 +1,51 @@
+# Kopieer naar profile.toml en vul in. profile.toml staat in .gitignore:
+# deze repo is openbaar, dus persoonlijke gegevens horen hier niet in.
+
+drempel = 50          # vanaf deze score telt een advertentie als "kansrijk"
+
+[jager]
+woonplaats = ""       # bv. "Venlo"
+max_reistijd_min = 90
+jachtakte_nl = true
+jagdschein_de = false # Ausländerjagdschein / Tagesjagdschein geregeld?
+jachtverlof_be = false
+ervaring = ""         # bv. "5 jaar, reewild en kleinwild, eigen hond"
+budget_per_jaar = 0   # 0 = onbekend
+
+[inschatting]
+# Woorden worden hoofdletterongevoelig in titel + advertentietekst gezocht.
+type_sterk = [
+  "combinant", "medejager", "mede-jager", "jachtcombinatie", "meejagen", "jachtgast",
+  "begehungsschein", "jagdbeteiligung", "mitpächter", "mitjäger", "jagdgelegenheit",
+  "pirschbezirk", "jagderlaubnis", "action de chasse", "actionnaire",
+]
+type_goed = [
+  "jachtgelegenheid", "jachtveld", "jachtrecht", "afschot", "faunabeheer", "schadebestrijding",
+  "drijfjacht", "drückjagd", "ansitz", "verpachtung", "jagdpacht", "verpachting", "battue",
+  "abschuss", "standplatz",
+]
+regio_dichtbij = [
+  # Nederland langs de grens
+  "limburg", "noord-brabant", "brabant", "gelderland", "achterhoek", "twente", "overijssel",
+  "drenthe", "groningen", "zeeland", "zeeuws-vlaanderen",
+  # Duitsland langs de grens
+  "kleve", "wesel", "borken", "viersen", "heinsberg", "aachen", "niederrhein", "münsterland",
+  "steinfurt", "bentheim", "emsland", "leer", "ostfriesland", "nrw", "nordrhein",
+  # België langs de grens
+  "antwerpen", "kempen", "turnhout", "maaseik", "voeren", "oost-vlaanderen", "west-vlaanderen",
+  "liège", "luik",
+]
+wild_voorkeur = [
+  "ree", "reewild", "rehwild", "zwijn", "schwarzwild", "sanglier", "damhert", "damwild",
+  "edelhert", "rotwild", "gans", "gänse", "duif", "tauben", "vos", "fuchs", "raubwild",
+  "eend", "haas", "fazant", "niederwild", "kleinwild",
+]
+concurrent = [
+  "jachtgelegenheid gezocht", "zoek jachtgelegenheid", "zoekt jachtgelegenheid", "ik zoek",
+  "suche jagdgelegenheit", "suche begehungsschein", "jungjäger sucht", "jäger sucht",
+  "cherche action", "cherche chasse",
+]
+ruis = [
+  "jachtkleding", "te koop", "kijker", "richtkijker", "geweerkoffer", "zielfernrohr",
+  "jachtopleiding", "cursus", "vacature", "stellenangebot", "zeiljacht", "motorjacht",
+]

@@ -1,0 +1,167 @@
+# Bronnen voor jacht-scout.
+#
+# LET OP: geen van deze adressen is al live gecontroleerd; de sites waren vanuit
+# de bouwomgeving niet bereikbaar. "bevestigd = false" betekent: de site bestaat
+# naar beste weten, maar de exacte overzichtspagina en het link_patroon moeten
+# bij de eerste echte run worden nagekeken (de digest meldt "LEEG" of "FOUT").
+#
+# Velden per bron:
+#   id            korte unieke naam
+#   url           overzichtspagina met advertenties
+#   land          NL / DE / BE
+#   link_patroon  (optioneel) regex waaraan de link van een advertentie voldoet
+#   trefwoorden   (zonder link_patroon) link telt alleen mee als titel of
+#                 omliggende tekst een van deze woorden bevat
+#   gewicht       (optioneel) bonus/malus op de score voor deze bron
+#   actief        false = overslaan
+
+# ------------------------------------------------------------------ Nederland
+
+[[bron]]
+id = "jagersvereniging"
+naam = "Koninklijke Nederlandse Jagersvereniging"
+land = "NL"
+url = "https://www.jagersvereniging.nl/"
+trefwoorden = ["jachtgelegenheid", "combinant", "meejagen", "jachtveld", "vraag en aanbod"]
+bevestigd = false
+
+[[bron]]
+id = "nojg"
+naam = "NOJG (Jacht en Grondbeheer)"
+land = "NL"
+url = "https://www.nojg.nl/"
+trefwoorden = ["jachtgelegenheid", "combinant", "jachtveld", "prikbord", "aangeboden"]
+bevestigd = false
+
+[[bron]]
+id = "staatsbosbeheer"
+naam = "Staatsbosbeheer (jachtverhuur / faunabeheer)"
+land = "NL"
+url = "https://www.staatsbosbeheer.nl/"
+trefwoorden = ["jacht", "faunabeheer", "wildbeheer", "pacht"]
+bevestigd = false
+
+[[bron]]
+id = "marktplaats-jachtgelegenheid"
+naam = "Marktplaats: jachtgelegenheid"
+land = "NL"
+url = "https://www.marktplaats.nl/q/jachtgelegenheid/"
+link_patroon = '/v/[^/]+/[^/]+/[am]\d+'
+gewicht = -5
+bevestigd = false
+
+[[bron]]
+id = "marktplaats-combinant"
+naam = "Marktplaats: combinant jacht"
+land = "NL"
+url = "https://www.marktplaats.nl/q/combinant+jacht/"
+link_patroon = '/v/[^/]+/[^/]+/[am]\d+'
+gewicht = -5
+bevestigd = false
+
+# ------------------------------------------------------------------ Duitsland
+
+[[bron]]
+id = "deutsches-jagdportal"
+naam = "Deutsches Jagdportal (Jagdgelegenheiten)"
+land = "DE"
+url = "https://www.deutsches-jagdportal.de/"
+trefwoorden = ["begehungsschein", "jagdgelegenheit", "jagdverpachtung", "mitpächter", "drückjagd", "nordrhein", "niedersachsen"]
+gewicht = 5
+bevestigd = false
+
+[[bron]]
+id = "wald-und-holz-nrw"
+naam = "Wald und Holz NRW (Pirschbezirke, Jagderlaubnis)"
+land = "DE"
+url = "https://www.wald-und-holz.nrw.de/wald-in-nrw/jagd"
+trefwoorden = ["pirschbezirk", "jagderlaubnis", "verpachtung", "eigenjagd", "drückjagd", "niederrhein", "münsterland"]
+gewicht = 10
+bevestigd = false
+
+[[bron]]
+id = "landesforsten-nds"
+naam = "Niedersächsische Landesforsten (Jagdangebote)"
+land = "DE"
+url = "https://www.landesforsten.de/jagen/"
+trefwoorden = ["jagdangebot", "pirschbezirk", "begehungsschein", "gesellschaftsjagd", "drückjagd", "jagdgast"]
+gewicht = 5
+bevestigd = false
+
+[[bron]]
+id = "kleinanzeigen-begehungsschein"
+naam = "Kleinanzeigen: Begehungsschein"
+land = "DE"
+url = "https://www.kleinanzeigen.de/s-begehungsschein/k0"
+link_patroon = '/s-anzeige/'
+gewicht = -5
+bevestigd = false
+
+[[bron]]
+id = "kleinanzeigen-jagdgelegenheit"
+naam = "Kleinanzeigen: Jagdgelegenheit"
+land = "DE"
+url = "https://www.kleinanzeigen.de/s-jagdgelegenheit/k0"
+link_patroon = '/s-anzeige/'
+gewicht = -5
+bevestigd = false
+
+[[bron]]
+id = "egun"
+naam = "eGun (Jagdmöglichkeiten)"
+land = "DE"
+url = "https://www.egun.de/market/"
+trefwoorden = ["jagdmöglichkeit", "jagdgelegenheit", "begehungsschein", "jagdbeteiligung"]
+bevestigd = false
+
+[[bron]]
+id = "revierwelt"
+naam = "Revierwelt (Jagdbörse)"
+land = "DE"
+url = "https://www.revierwelt.de/"
+trefwoorden = ["jagdbörse", "begehungsschein", "jagdgelegenheit", "verpachtung"]
+bevestigd = false
+
+[[bron]]
+id = "ljv-nrw"
+naam = "Landesjagdverband NRW"
+land = "DE"
+url = "https://www.ljv-nrw.de/"
+trefwoorden = ["jagdgelegenheit", "begehungsschein", "verpachtung", "jagdbörse"]
+bevestigd = false
+
+# ------------------------------------------------------------------ België
+
+[[bron]]
+id = "hvv"
+naam = "Hubertus Vereniging Vlaanderen (zoekertjes)"
+land = "BE"
+url = "https://www.hvv.be/"
+trefwoorden = ["zoekertje", "medejager", "jachtgelegenheid", "aandeel", "jachtrecht"]
+gewicht = 5
+bevestigd = false
+
+[[bron]]
+id = "anb-verpachting"
+naam = "Agentschap Natuur en Bos (verpachting jachtrecht)"
+land = "BE"
+url = "https://natuurenbos.vlaanderen.be/"
+trefwoorden = ["verpachting", "jachtrecht", "jachtverpachting"]
+bevestigd = false
+
+[[bron]]
+id = "2dehands-jachtgelegenheid"
+naam = "2dehands: jachtgelegenheid"
+land = "BE"
+url = "https://www.2dehands.be/q/jachtgelegenheid/"
+link_patroon = '/v/[^/]+/[^/]+/[am]\d+'
+gewicht = -5
+bevestigd = false
+
+[[bron]]
+id = "rshcb"
+naam = "Royal Saint-Hubert Club de Belgique (petites annonces)"
+land = "BE"
+url = "https://www.chasse.be/"
+trefwoorden = ["annonce", "action de chasse", "territoire", "battue", "cherche"]
+bevestigd = false
